@@ -1,4 +1,6 @@
-import type { ComponentPropsWithoutRef, ReactNode } from "react";
+import type { ReactNode } from "react";
+import { SiteFooter } from "@/components/SiteFooter";
+import { SiteHeader } from "@/components/SiteHeader";
 import { isTodo } from "@/content/legal";
 
 /**
@@ -7,7 +9,15 @@ import { isTodo } from "@/content/legal";
  * Styling lives in src/app/globals.css under the matching class names.
  */
 
-/** Page frame for secondary pages: header, a centered main column, footer. */
+// Defined in elements.tsx so that Client Components can use them without
+// importing the page frame below.
+export { Button, ButtonLink, Card, Notice } from "@/components/elements";
+
+/**
+ * Page frame for secondary pages: header, a centered main column, footer.
+ * It renders the page's only <main> (the target of the skip link), so pass
+ * the content itself as children, not another <main>.
+ */
 export function PageShell({
   children,
   width = "narrow",
@@ -17,63 +27,13 @@ export function PageShell({
 }) {
   return (
     <div className="page-shell" data-width={width}>
-      {children}
+      <SiteHeader />
+      {/* tabIndex lets the skip link move keyboard focus here, not just the scroll position. */}
+      <main id="main" className="page-main" tabIndex={-1}>
+        {children}
+      </main>
+      <SiteFooter />
     </div>
-  );
-}
-
-/** A surface that groups related content, e.g. the sign-up form or a confirmation prompt. */
-export function Card({ children, className, ...rest }: ComponentPropsWithoutRef<"section">) {
-  return (
-    <section className={["card", className].filter(Boolean).join(" ")} {...rest}>
-      {children}
-    </section>
-  );
-}
-
-type ButtonVariant = "primary" | "secondary" | "quiet" | "danger";
-
-export function Button({
-  variant = "primary",
-  className,
-  ...rest
-}: ComponentPropsWithoutRef<"button"> & { variant?: ButtonVariant }) {
-  return (
-    <button
-      className={["button", className].filter(Boolean).join(" ")}
-      data-variant={variant}
-      {...rest}
-    />
-  );
-}
-
-/** A link that looks like a button. Use a plain <a>: it also works for links to API routes. */
-export function ButtonLink({
-  variant = "primary",
-  className,
-  ...rest
-}: ComponentPropsWithoutRef<"a"> & { variant?: ButtonVariant }) {
-  return (
-    <a
-      className={["button", className].filter(Boolean).join(" ")}
-      data-variant={variant}
-      {...rest}
-    />
-  );
-}
-
-/** An inline status message. `role` is set so screen readers announce it. */
-export function Notice({
-  tone = "info",
-  children,
-}: {
-  tone?: "info" | "success" | "error";
-  children: ReactNode;
-}) {
-  return (
-    <p className="notice" data-tone={tone} role={tone === "error" ? "alert" : "status"}>
-      {children}
-    </p>
   );
 }
 

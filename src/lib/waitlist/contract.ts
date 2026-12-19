@@ -17,8 +17,12 @@ export const FIELD = {
   consentVersion: "consentVersion",
   /** Where on the site the form was submitted from, e.g. "home". */
   source: "source",
-  /** Honeypot. Real visitors never see or fill this field. */
-  honeypot: "company",
+  /**
+   * Honeypot. Real visitors never see or fill this field. The name is
+   * deliberately meaningless: a name such as "company" or "website" invites
+   * browser autofill, which would make a real visitor look like a bot.
+   */
+  honeypot: "coah_hp",
 } as const;
 
 export const LIMITS = {
@@ -32,7 +36,8 @@ export type WaitlistRequest = {
   terms: boolean;
   consentVersion: string;
   source?: string;
-  company?: string;
+  /** The honeypot (FIELD.honeypot). Always empty for a real visitor. */
+  coah_hp?: string;
 };
 
 export type WaitlistField = "email" | "terms" | "consentVersion";

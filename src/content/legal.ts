@@ -7,7 +7,7 @@
 
 /**
  * Marks a value the owner must fill in before launch. Unfilled values are
- * shown highlighted on the site and listed by `npm run check:launch`.
+ * shown highlighted on the legal pages and listed by `npm run check:launch`.
  */
 export const todo = (what: string): string => `[[TODO: ${what}]]`;
 export const isTodo = (value: string): boolean => value.includes("[[TODO:");
@@ -17,33 +17,50 @@ export const operator = {
   shortName: "COAH",
   /** The person or company legally responsible for the site and the mailing list. */
   legalName: todo("legal name of the person or company that runs Core of a Human"),
-  /** Required in every marketing email (US CAN-SPAM, Canada CASL) and in the Privacy Policy. */
+  /**
+   * Must appear in every email (US CAN-SPAM, Canada CASL) and in the Privacy Policy.
+   * A P.O. box or registered mailbox is fine.
+   */
   postalAddress: todo("postal address: street or P.O. box, city, region, postcode, country"),
+  /** A monitored inbox. Replies asking to unsubscribe or delete data must be honoured. */
   contactEmail: todo("contact email address"),
   privacyEmail: todo("email address for privacy requests"),
-  governingLaw: todo("governing law, for example: the State of California, USA"),
-  /** Minimum age to join. 16 is the highest digital age of consent under the GDPR. */
-  minimumAge: 16,
+  /** Country (and state or province) where the operator is based. */
+  location: todo("country, and state or province, where the operator is based"),
+  governingLaw: todo("governing law for the Terms, for example: the State of California, USA"),
+  /**
+   * Minimum age to join. 18 keeps the Terms a contract between adults and keeps
+   * children's-data rules out of play. 16 is the lowest workable value; never lower.
+   */
+  minimumAge: 18,
 } as const;
 
 /**
  * Bump this whenever any wording in `consent` changes. The version and the
  * exact wording a visitor saw are stored with their sign-up as proof of consent.
  */
-export const CONSENT_VERSION = "2026-12-19";
+export const CONSENT_VERSION = "2026-12-19.2";
 
 export const consent = {
   version: CONSENT_VERSION,
-  /** Shown as a statement next to the form. Joining the waitlist is the request itself, so no checkbox. */
+  /**
+   * Shown as a statement next to the email field. Joining the waitlist is the
+   * request itself, so it is not a checkbox. Waitlist-only members receive
+   * exactly what this sentence says and nothing else.
+   */
   waitlist:
-    "Join the waitlist and we'll email you about your place and when the community opens.",
-  /** Optional, never pre-ticked. */
+    "We'll email you only about the waitlist: to confirm your place and to invite you when Core of a Human opens.",
+  /** Optional, never pre-ticked, never bundled with the waitlist or the Terms. */
   newsletter:
-    "Also send me the Core of a Human newsletter: stories, ideas and news from our channels. Optional.",
-  /** Required. Rendered with links on the words "Terms" and "Privacy Policy". */
-  terms: `I'm ${operator.minimumAge} or older and I agree to the Terms. I've read the Privacy Policy.`,
-  /** Shown under the button. */
-  footnote: "We'll send one email to confirm your address. You can unsubscribe at any time.",
+    "Also email me the Core of a Human newsletter: stories, community news and updates on what we launch. It hasn't started yet. Unsubscribe any time.",
+  /** Required. The word "Terms" is rendered as a link to /terms. */
+  terms: `I'm ${operator.minimumAge} or older and I agree to the Terms.`,
+  /**
+   * Shown under the button. "Email preferences" links to /preferences and
+   * "Privacy Policy" links to /privacy.
+   */
+  footnote:
+    "We'll send a link to confirm your address. You can withdraw your consent at any time, with the link in any email we send or on the Email preferences page. Our Privacy Policy explains how we use your email.",
 } as const;
 
 /** Dates shown at the top of the legal pages. Update when the documents change. */
@@ -55,7 +72,7 @@ export const legalDocuments = {
 /** How long data is kept. The Privacy Policy states these numbers; the server enforces them. */
 export const retention = {
   /** Sign-ups that never confirm their email are deleted after this many days. */
-  unconfirmedDays: 30,
+  unconfirmedDays: 14,
   /** A confirmation link stops working after this many days. */
   confirmationLinkDays: 7,
 } as const;

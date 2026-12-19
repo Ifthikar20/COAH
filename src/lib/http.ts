@@ -1,0 +1,196 @@
+import "server-only";
+import { isIP } from "node:net";
+import { isNotConfiguredError } from "@/lib/errors";
+import { logUnexpected } from "@/lib/log";
+import { MAX_TOKEN_LENGTH } from "@/lib/tokens";
+import type { ROUTES } from "@/lib/waitlist/contract";
+
+/**
+ * Shared plumbing for the route handlers in src/app/api: reading request
+ * bodies safely, building responses, and making sure nothing escapes as an
+ * unhandled exception.
+ */
+
+/** Far more than any of our forms sends, and small enough that nobody can make us buffer megabytes. */
+const MAX_BODY_BYTES = 10 * 1024;
+
+const JSON_TYPE = "application/json";
+const FORM_TYPE = "application/x-www-form-urlencoded";
+const MULTIPART_TYPE = "multipart/form-data";
+
+/**
+ * The client's address as reported by the proxy in front of the app: the
+ * first hop of X-Forwarded-For, then X-Real-IP.
+ *
+ * This is only as trustworthy as that proxy. One that overwrites the header
+ * with the address it saw (Vercel does) gives the real client. One that
+ * appends to whatever the client sent lets a client pick its own "address",
+ * and with it its own rate-limit bucket.
+ */
+export function clientIp(request: Request): string | null {
+  const candidates = [
+    request.headers.get("x-forwarded-for")?.split(",")[0],
+    request.headers.get("x-real-ip"),
+  ];
+  for (const candidate of candidates) {
+    const ip = candidate?.trim();
+    if (ip && isIP(ip) !== 0) return ip;
+  }
+  return null;
+}
+
+function mediaType(request: Request): string {
+  return (request.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
+}
+
+/**
+ * How the client expects to be answered. An HTML form post (the path that
+ * works without JavaScript) gets a redirect to a page; everything else is
+ * treated as an API client and gets JSON.
+ */
+export function requestFormat(request: Request): "json" | "form" {
+  const type = mediaType(request);
+  return type === FORM_TYPE || type === MULTIPART_TYPE ? "form" : "json";
+}
+
+export type RequestBody =
+  | { ok: true; fields: Record<string, unknown> }
+  /** 413: larger than the cap. 415: a content type we do not read. 400: could not be parsed. */
+  | { ok: false; status: 400 | 413 | 415 };
+
+/** Reads the body, stopping as soon as it grows past the cap. Returns null when it does. */
+async function readCapped(
+  request: Request,
+  maxBytes: number,
+): Promise<Uint8Array<ArrayBuffer> | null> {
+  // An honest client says how much it is sending; refuse before reading any of it.
+  if (Number(request.headers.get("content-length")) > maxBytes) return null;
+  if (!request.body) return new Uint8Array();
+
+  // The declared length can be missing or wrong, so the real size is counted too.
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > maxBytes) {
+      await reader.cancel();
+      return null;
+    }
+    chunks.push(value);
+  }
+  return Buffer.concat(chunks);
+}
+
+/** Text fields only (uploads are ignored). When a name is repeated, the first value counts. */
+function textFields(entries: Iterable<[string, FormDataEntryValue]>): Record<string, unknown> {
+  const fields = new Map<string, string>();
+  for (const [name, value] of entries) {
+    if (typeof value === "string" && !fields.has(name)) fields.set(name, value);
+  }
+  return Object.fromEntries(fields);
+}
+
+/**
+ * Parses a JSON object, a URL-encoded form or a multipart form into the same
+ * shape, so handlers do not care which one the client sent.
+ */
+export async function readBody(request: Request): Promise<RequestBody> {
+  const type = mediaType(request);
+  if (type !== JSON_TYPE && type !== FORM_TYPE && type !== MULTIPART_TYPE) {
+    return { ok: false, status: 415 };
+  }
+
+  const bytes = await readCapped(request, MAX_BODY_BYTES);
+  if (!bytes) return { ok: false, status: 413 };
+
+  try {
+    if (type === JSON_TYPE) {
+      const parsed: unknown = JSON.parse(new TextDecoder().decode(bytes));
+      if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+        return { ok: false, status: 400 };
+      }
+      return { ok: true, fields: parsed as Record<string, unknown> };
+    }
+    if (type === MULTIPART_TYPE) {
+      // The platform's own multipart parser, fed the bytes we already capped.
+      const form = await new Response(bytes, {
+        headers: { "Content-Type": request.headers.get("content-type") ?? "" },
+      }).formData();
+      return { ok: true, fields: textFields(form.entries()) };
+    }
+    return { ok: true, fields: textFields(new URLSearchParams(new TextDecoder().decode(bytes))) };
+  } catch {
+    return { ok: false, status: 400 };
+  }
+}
+
+/** For handlers where an unreadable body simply means "no fields": the missing token then makes the request invalid. */
+export async function readFields(request: Request): Promise<Record<string, unknown>> {
+  const body = await readBody(request);
+  return body.ok ? body.fields : {};
+}
+
+/** A token that may be put back into a redirect: a string no longer than a real token can be. */
+export function reusableToken(value: unknown): string | null {
+  return typeof value === "string" && value !== "" && value.length <= MAX_TOKEN_LENGTH ? value : null;
+}
+
+/** Nothing the API returns may be stored by a browser or a proxy: responses are personal or change state. */
+const NO_STORE = { "Cache-Control": "no-store" };
+
+export function json(body: unknown, status = 200, headers: Record<string, string> = {}): Response {
+  return Response.json(body, { status, headers: { ...NO_STORE, ...headers } });
+}
+
+export function text(body: string, status = 200, headers: Record<string, string> = {}): Response {
+  return new Response(body, {
+    status,
+    headers: { "Content-Type": "text/plain; charset=utf-8", ...NO_STORE, ...headers },
+  });
+}
+
+type Page = (typeof ROUTES)[keyof typeof ROUTES];
+
+/**
+ * Sends the browser to one of our own pages after a form post. 303 makes it
+ * fetch the page with GET, so reloading the result never re-submits the form.
+ *
+ * The target is always a ROUTES constant plus a query string encoded here, and
+ * it is relative, so it stays on whatever origin the visitor is using. No part
+ * of a request can choose where a redirect goes.
+ */
+export function redirectTo(page: Page, query: Record<string, string> = {}): Response {
+  const search = new URLSearchParams(query).toString();
+  return new Response(null, {
+    status: 303,
+    headers: { Location: search ? `${page}?${search}` : page, ...NO_STORE },
+  });
+}
+
+export type HandlerFailure = "unavailable" | "server_error";
+
+/**
+ * Runs a handler so that nothing it throws reaches the framework. A deployment
+ * that is not set up yet becomes "unavailable"; anything else is logged
+ * (without personal data) and becomes "server_error". The caller decides what
+ * those look like for its kind of client.
+ */
+export async function guarded(
+  scope: string,
+  handle: () => Promise<Response>,
+  onFailure: (failure: HandlerFailure) => Response,
+): Promise<Response> {
+  try {
+    return await handle();
+  } catch (error) {
+    if (isNotConfiguredError(error)) {
+      console.error(`[${scope}] not configured: ${error.message}`);
+      return onFailure("unavailable");
+    }
+    logUnexpected(scope, error);
+    return onFailure("server_error");
+  }
+}

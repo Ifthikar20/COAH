@@ -49,6 +49,11 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   // Database drivers run as plain Node modules; they must not be bundled.
   serverExternalPackages: ["pg", "@electric-sql/pglite"],
+  // The embedded database is only ever loaded outside production; keep its
+  // 27 MB out of the production server bundle.
+  outputFileTracingExcludes: {
+    "*": ["node_modules/@electric-sql/pglite/**"],
+  },
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },
