@@ -1,0 +1,572 @@
+/*
+ * The content pages: About, Channels, Newsletter and Contact.
+ *
+ * These pages are composed from the shared blocks (src/components/blocks.tsx,
+ * styled in globals.css). This file styles only the few patterns the blocks do
+ * not cover, built in src/components/site/. Every class here starts with "cp-".
+ *
+ * Sizes follow the reference's breakpoints: phone below 810px, tablet from
+ * 810px, and the two-column desktop layouts from 1200px up.
+ */
+
+/* ---------------------------------------------------------------------------
+   Shared: the container, plain links, the mono marker
+   --------------------------------------------------------------------------- */
+
+.cp-divider,
+.cp-caption,
+.cp-contact,
+.cp-link-row,
+.cp-channels {
+  width: 100%;
+  max-width: var(--container-max);
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+
+/* A link that stands on its own line (an address, a channel): no underline, as in the reference. */
+.cp-link {
+  color: var(--color-link);
+  text-decoration: none;
+  /* Extends the area that can be tapped without moving the line. */
+  padding-block: 4px;
+  transition: color 200ms ease;
+}
+
+@media (hover: hover) {
+  .cp-link:hover {
+    color: var(--color-link-hover);
+  }
+}
+
+.cp-mail {
+  overflow-wrap: anywhere;
+}
+
+.cp-handle {
+  color: var(--color-muted);
+}
+
+.cp-pending > .tag {
+  margin-inline-start: var(--space-8);
+}
+
+/* ---------------------------------------------------------------------------
+   About: the divider and the caption row (where the reference has a photograph)
+   --------------------------------------------------------------------------- */
+
+.cp-divider {
+  margin-block-start: var(--space-80);
+}
+
+.cp-divider > hr {
+  height: var(--divider-height);
+  margin: 0;
+  border: 0;
+  background: var(--color-line);
+}
+
+.cp-caption {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-20);
+  padding-block-start: var(--space-80);
+}
+
+.cp-caption-line,
+.cp-caption-body > p {
+  margin: 0;
+  font-size: var(--text-lead-sm);
+  line-height: var(--leading-lead);
+  font-weight: var(--weight-medium);
+  letter-spacing: var(--tracking-normal);
+}
+
+.cp-caption-body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-40);
+}
+
+.cp-caption-body > p {
+  max-width: var(--measure-short);
+}
+
+@media (min-width: 1200px) {
+  .cp-caption {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: var(--space-40);
+  }
+
+  .cp-caption-body {
+    flex: none;
+    width: calc(100% - var(--col-half-start));
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   About: titled items in one or two columns
+   --------------------------------------------------------------------------- */
+
+.cp-items {
+  display: grid;
+  width: 100%;
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: var(--space-40);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cp-item-title {
+  margin: 0;
+  font-size: var(--text-h5);
+  line-height: var(--leading-h5);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-tight);
+  color: var(--color-ink);
+}
+
+.cp-item-text {
+  margin: var(--space-12) 0 0;
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
+  font-weight: var(--weight-regular);
+  letter-spacing: var(--tracking-normal);
+  color: var(--color-ink-soft);
+}
+
+.cp-item-note {
+  margin: var(--space-12) 0 0;
+  font-size: var(--text-lead-sm);
+  line-height: var(--leading-lead);
+  font-weight: var(--weight-medium);
+  letter-spacing: var(--tracking-normal);
+  color: var(--color-muted);
+}
+
+.cp-item-action {
+  margin: var(--space-16) 0 0;
+}
+
+.cp-items[data-columns="1"] {
+  max-width: calc(var(--col-grid-item) + var(--space-80));
+}
+
+@media (min-width: 810px) {
+  .cp-items[data-columns="2"] {
+    grid-template-columns: repeat(2, minmax(0, 400px));
+    column-gap: var(--col-grid-gap);
+  }
+
+  /* Items with a paragraph sit further apart than name-and-note entries, as in the reference. */
+  .cp-items:has(.cp-item-text) {
+    row-gap: var(--space-80);
+  }
+
+  .cp-items[data-columns="1"]:has(.cp-item-text) {
+    row-gap: var(--space-40);
+  }
+}
+
+/* About: who runs this */
+
+.cp-operator > p {
+  margin: 0;
+}
+
+.cp-operator-intro {
+  font-size: var(--text-lead-sm);
+  line-height: var(--leading-lead);
+  font-weight: var(--weight-medium);
+  letter-spacing: var(--tracking-normal);
+  color: var(--color-muted);
+}
+
+.cp-operator > .cp-operator-name {
+  margin-block-start: var(--space-8);
+  font-size: var(--text-h5);
+  line-height: var(--leading-h5);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-tight);
+}
+
+.cp-operator > .cp-operator-line {
+  margin-block-start: var(--space-12);
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
+  letter-spacing: var(--tracking-normal);
+  color: var(--color-ink-soft);
+}
+
+.cp-operator > .cp-operator-action {
+  margin-block-start: var(--space-24);
+}
+
+/* ---------------------------------------------------------------------------
+   About: one principle in a flat rounded panel (where the reference has its
+   second photograph)
+   --------------------------------------------------------------------------- */
+
+.cp-principle {
+  width: 100%;
+  max-width: var(--container-max);
+  margin-inline: auto;
+  padding: var(--section-pad-y) var(--gutter-panel) 0;
+}
+
+.cp-principle-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-40);
+  min-height: 320px;
+  padding: var(--space-80) var(--space-20);
+  border-radius: var(--radius-panel);
+  background: var(--color-surface);
+  text-align: center;
+}
+
+.cp-principle-label {
+  margin: 0;
+}
+
+.cp-principle-text {
+  max-width: 720px;
+  margin: 0;
+  font-size: var(--text-h3);
+  line-height: var(--leading-h3);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-tight);
+  text-wrap: balance;
+}
+
+@media (min-width: 810px) {
+  .cp-principle-panel {
+    min-height: 480px;
+    padding-inline: var(--space-40);
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Channels: one large flat panel per channel, in the rhythm of the reference's
+   image stack (one across, then two side by side)
+   --------------------------------------------------------------------------- */
+
+.cp-channels {
+  padding: var(--space-80) var(--gutter-panel) 0;
+}
+
+.cp-channel-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--panel-gap);
+}
+
+.cp-channel-item {
+  display: grid;
+}
+
+.cp-channel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto 1fr auto auto;
+  grid-template-areas:
+    "top"
+    "."
+    "name"
+    "body";
+  min-height: 320px;
+  padding: var(--flat-panel-pad);
+  border-radius: var(--radius-panel);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  /* Keeps the name inside the rounded corners while it grows on hover. */
+  overflow: clip;
+}
+
+/* A live channel: black, and the whole panel is the link. Its text stays white on hover. */
+.cp-channel[data-state="live"],
+.cp-channel[data-state="live"]:hover {
+  background: var(--color-ink);
+  color: var(--color-on-dark);
+}
+
+.cp-channel-top {
+  grid-area: top;
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-16);
+}
+
+.cp-channel[data-state="soon"] > .cp-channel-top {
+  color: var(--color-muted);
+}
+
+.cp-channel-name {
+  grid-area: name;
+  display: block;
+  margin-block-start: var(--space-40);
+  transform-origin: left bottom;
+}
+
+.cp-channel-name-text {
+  /* The cap keeps the longest name inside the panel on a narrow phone. */
+  font-size: min(var(--text-hero), 19vw);
+  font-weight: var(--weight-bold);
+  line-height: var(--leading-hero);
+  letter-spacing: var(--tracking-tight);
+  text-wrap: nowrap;
+}
+
+.cp-channel-body {
+  grid-area: body;
+  display: block;
+  max-width: 480px;
+  margin-block-start: var(--space-24);
+}
+
+.cp-channel-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-8);
+  font-size: var(--text-lead-sm);
+  line-height: var(--leading-lead);
+  font-weight: var(--weight-medium);
+}
+
+.cp-dot {
+  flex: none;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.cp-channel-text {
+  display: block;
+  margin-block-start: var(--space-12);
+  font-size: var(--text-body-sm);
+  line-height: var(--leading-body);
+  text-wrap: pretty;
+}
+
+.cp-channel[data-state="soon"] .cp-channel-text {
+  color: var(--color-muted);
+}
+
+.cp-channel-action {
+  display: block;
+  margin-block-start: var(--space-24);
+}
+
+@media (min-width: 810px) {
+  .cp-channel {
+    min-height: 400px;
+  }
+}
+
+@media (min-width: 1200px) {
+  .cp-channel-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .cp-channel {
+    min-height: 560px;
+  }
+
+  /* With an odd number of channels the first one runs across both columns, and its
+     text moves to the right-hand half, where the page's 50% column starts. */
+  .cp-channel-item:first-child:nth-last-child(odd) {
+    grid-column: 1 / -1;
+  }
+
+  .cp-channel-item:first-child:nth-last-child(odd) > .cp-channel {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto 1fr auto;
+    grid-template-areas:
+      "top  top"
+      ".    ."
+      "name body";
+    column-gap: var(--panel-gap);
+    align-items: end;
+  }
+
+  .cp-channel-item:first-child:nth-last-child(odd) .cp-channel-body {
+    margin-block-start: 0;
+  }
+}
+
+/* Channels: the note and the invitation in the right-hand column */
+
+.cp-note,
+.cp-invite-text {
+  max-width: 480px;
+  margin: 0;
+  font-size: var(--text-lead-sm);
+  line-height: var(--leading-lead);
+  font-weight: var(--weight-medium);
+  letter-spacing: var(--tracking-normal);
+}
+
+.cp-note {
+  color: var(--color-muted);
+}
+
+.cp-invite-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-24);
+  margin-block-start: var(--space-40);
+}
+
+/* ---------------------------------------------------------------------------
+   Contact: one sentence on the left, contact units in a wrapping grid from 40%
+   --------------------------------------------------------------------------- */
+
+.cp-contact {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-80);
+  /* The title block above ends with 40px of its own. */
+  padding-block: var(--space-40) 0;
+}
+
+.cp-contact-sentence {
+  max-width: var(--measure-short);
+  margin: 0;
+  font-size: var(--text-h4);
+  line-height: var(--leading-h4);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-normal);
+  text-wrap: balance;
+}
+
+.cp-units {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-80);
+}
+
+.cp-unit > * {
+  margin: 0;
+}
+
+.cp-unit-label {
+  font-size: var(--text-label);
+  line-height: var(--leading-label);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-normal);
+}
+
+.cp-unit > .cp-unit-lead {
+  margin-block-start: var(--space-16);
+  font-size: var(--text-lead);
+  line-height: var(--leading-lead);
+  font-weight: var(--weight-medium);
+  letter-spacing: var(--tracking-normal);
+}
+
+.cp-unit > .cp-unit-line {
+  margin-block-start: var(--space-10);
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
+  letter-spacing: var(--tracking-normal);
+}
+
+.cp-unit > .cp-unit-note {
+  margin-block-start: var(--space-16);
+  font-size: var(--text-body-sm);
+  line-height: var(--leading-body);
+  letter-spacing: var(--tracking-normal);
+  color: var(--color-muted);
+}
+
+.cp-unit > .cp-unit-action {
+  margin-block-start: var(--space-16);
+}
+
+.cp-unit > .cp-unit-list {
+  display: grid;
+  gap: var(--space-10);
+  margin-block-start: var(--space-16);
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
+  letter-spacing: var(--tracking-normal);
+}
+
+@media (min-width: 810px) {
+  .cp-contact {
+    padding-block-start: var(--space-80);
+  }
+
+  .cp-units {
+    grid-template-columns: repeat(2, minmax(0, 400px));
+    column-gap: var(--col-grid-gap);
+  }
+}
+
+@media (min-width: 1200px) {
+  .cp-contact {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: var(--space-40);
+  }
+
+  .cp-units {
+    flex: none;
+    width: var(--col-grid-width);
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Newsletter: the closing row of links to the legal documents
+   --------------------------------------------------------------------------- */
+
+.cp-link-row {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-40);
+  padding-block: var(--section-pad-y);
+}
+
+.cp-link-row-title {
+  margin: 0;
+  font-size: var(--text-h4);
+  line-height: var(--leading-h4);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-normal);
+}
+
+.cp-link-row-text {
+  margin: var(--space-8) 0 0;
+  font-size: var(--text-lead-sm);
+  line-height: var(--leading-lead);
+  font-weight: var(--weight-medium);
+  letter-spacing: var(--tracking-normal);
+  color: var(--color-muted);
+}
+
+.cp-link-row-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-16) var(--space-32);
+}
+
+@media (min-width: 810px) {
+  .cp-link-row {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: flex-end;
+  }
+}

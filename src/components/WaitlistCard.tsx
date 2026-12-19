@@ -1,9 +1,11 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
-import type { FormEvent } from "react";
-import { Button, Card, Notice } from "@/components/elements";
-import { CONSENT_VERSION, consent, operator, retention } from "@/content/legal";
+import type { FormEvent, ReactNode } from "react";
+import { Button, Notice } from "@/components/elements";
+import { RollText } from "@/components/motion";
+import { signupCard } from "@/content/home";
+import { CONSENT_VERSION, consent, isTodo, operator } from "@/content/legal";
 import {
   FIELD,
   LIMITS,
@@ -16,9 +18,6 @@ import {
   type WaitlistSuccess,
 } from "@/lib/waitlist/contract";
 
-/** Recorded with the sign-up so the owner can tell which form it came from. */
-const SOURCE = "home";
-
 /** Long enough for a slow connection, short enough that "Joining…" never hangs forever. */
 const REQUEST_TIMEOUT_MS = 20_000;
 
@@ -30,13 +29,14 @@ const EMAIL_MESSAGES: Record<WaitlistFieldError, string> = {
   invalid: "Enter a valid email address, for example name@example.com.",
   too_long: `Email addresses can be at most ${LIMITS.emailMaxLength} characters long.`,
 };
-const TERMS_MESSAGE = `To join, confirm that you're ${operator.minimumAge} or older and that you agree to the Terms.`;
+const TERMS_MESSAGE = `Please confirm you're ${operator.minimumAge} or older and agree to the Terms.`;
 const OUTDATED_MESSAGE = "This page is out of date. Reload it and try again.";
 const GENERIC_MESSAGE = "Something went wrong. Please try again.";
 
-/** The documents named in the consent sentence. The sentence itself comes from src/content/legal.ts. */
-const CONSENT_DOCUMENTS: Record<string, string> = {
-  Terms: ROUTES.terms,
+/** The pages named in the consent wording. The wording itself comes from src/content/legal.ts. */
+const TERMS_LINKS = { Terms: ROUTES.terms };
+const FOOTNOTE_LINKS = {
+  "Email preferences": ROUTES.preferences,
   "Privacy Policy": ROUTES.privacy,
 };
 
@@ -154,14 +154,25 @@ function useHydrated(): boolean {
   );
 }
 
-/** consent.terms, word for word, with the names of the two documents turned into links. */
-function TermsSentence({ hintId }: { hintId: string }) {
-  const pattern = new RegExp(`(${Object.keys(CONSENT_DOCUMENTS).join("|")})`);
-  return consent.terms.split(pattern).map((part, index) => {
-    const href = CONSENT_DOCUMENTS[part];
+/**
+ * A sentence from src/content/legal.ts, word for word, with the named pages
+ * turned into links. They open in a new tab, so reading a document does not
+ * throw away what is typed in the form.
+ */
+function LinkedSentence({
+  text,
+  links,
+  hintId,
+}: {
+  text: string;
+  links: Record<string, string>;
+  hintId: string;
+}): ReactNode {
+  const pattern = new RegExp(`(${Object.keys(links).join("|")})`);
+  return text.split(pattern).map((part, index) => {
+    const href = links[part];
     if (!href) return part;
     return (
-      // A new tab, so reading a document does not throw away what is typed in the form.
       <a key={index} href={href} target="_blank" rel="noopener" aria-describedby={hintId}>
         {part}
       </a>
@@ -170,14 +181,41 @@ function TermsSentence({ hintId }: { hintId: string }) {
 }
 
 /**
+ * Who runs the list, built from the operator details. Only the parts the owner
+ * has filled in are shown; without a legal name there is nothing honest to say.
+ */
+function Identification() {
+  if (isTodo(operator.legalName)) return null;
+  const address = isTodo(operator.postalAddress) ? null : operator.postalAddress;
+  const email = isTodo(operator.contactEmail) ? null : operator.contactEmail;
+  return (
+    <p className="hint signup-card-operator">
+      {operator.brandName} is run by {operator.legalName}
+      {address ? `, ${address}` : null}
+      {email ? (
+        <>
+          {" · "}
+          <a href={`mailto:${email}`}>{email}</a>
+        </>
+      ) : null}
+      .
+    </p>
+  );
+}
+
+/**
  * The sign-up card. Without JavaScript it is a plain form that posts to the API,
  * which answers with a redirect. With JavaScript the same fields are sent as JSON
- * and the card shows the outcome in place.
+ * and the card shows the outcome in place. The address is kept in memory only
+ * for as long as the result is on screen.
+ *
+ * `source` is recorded with the sign-up so the owner can tell which page it came from.
  */
-export function WaitlistCard() {
+export function WaitlistCard({ source = "home" }: { source?: string }) {
   const id = useId();
   const emailId = `${id}-email`;
   const emailErrorId = `${id}-email-error`;
+  const statementId = `${id}-statement`;
   const newsletterId = `${id}-newsletter`;
   const termsId = `${id}-terms`;
   const termsErrorId = `${id}-terms-error`;
@@ -226,7 +264,7 @@ export function WaitlistCard() {
       newsletter: data.has(FIELD.newsletter),
       terms: data.has(FIELD.terms),
       consentVersion: CONSENT_VERSION,
-      source: SOURCE,
+      source,
       [FIELD.honeypot]: text(FIELD.honeypot),
     };
 
@@ -278,136 +316,149 @@ export function WaitlistCard() {
     setFocusRequest({ target: "email" });
   }
 
+  const result = joined ? signupCard[joined.status === "confirmation_sent" ? "sent" : "joined"] : null;
+
   return (
-    <Card className="signup" aria-label="Join the waitlist">
-      {joined ? (
-        <div className="signup-result">
-          <p className="label">
-            {joined.status === "confirmation_sent" ? "One more step" : "All set"}
-          </p>
-          <h2 ref={headingRef} tabIndex={-1}>
-            {joined.status === "confirmation_sent" ? "Check your inbox" : "You're on the list."}
-          </h2>
-          <div className="signup-result-body" role="status">
-            {joined.status === "confirmation_sent" ? (
-              <>
-                <p>
-                  We sent a confirmation link to{" "}
-                  <strong className="signup-address">{joined.email}</strong>. You&apos;re on the
-                  list once you confirm.
-                </p>
-                <p className="hint">
-                  The link works for {retention.confirmationLinkDays} days. If the email
-                  doesn&apos;t arrive, check your spam folder.
-                </p>
-              </>
-            ) : (
-              <p>
-                We&apos;ll email <strong className="signup-address">{joined.email}</strong> about
-                your place and when the community opens.
-              </p>
-            )}
+    <div className="signup-card" data-state={joined ? "result" : "form"}>
+      {joined && result ? (
+        <div className="signup-card-grid" key="result">
+          <div className="signup-card-intro">
+            <p className="signup-card-label">{result.label}</p>
+            <h2 className="signup-card-title" ref={headingRef} tabIndex={-1}>
+              {result.heading}
+            </h2>
           </div>
-          <Button type="button" variant="secondary" onClick={startOver}>
-            Use a different address
-          </Button>
+          <div className="signup-result">
+            <p className="signup-result-text" role="status">
+              {result.before}
+              <strong className="signup-address">{joined.email}</strong>
+              {result.after}
+            </p>
+            <Button type="button" variant="secondary" className="button-block" onClick={startOver}>
+              <RollText>{signupCard.startOver}</RollText>
+            </Button>
+          </div>
         </div>
       ) : (
-        <form
-          ref={formRef}
-          className="signup-form"
-          method="post"
-          action={WAITLIST_ENDPOINT}
-          // The browser's own validation stays on until this component can show its inline messages.
-          noValidate={hydrated}
-          onSubmit={handleSubmit}
-        >
-          <div className="field">
-            <label className="field-label" htmlFor={emailId}>
-              Email address
-            </label>
-            <input
-              ref={emailRef}
-              className="input"
-              id={emailId}
-              type="email"
-              name={FIELD.email}
-              autoComplete="email"
-              inputMode="email"
-              autoCapitalize="none"
-              autoCorrect="off"
-              spellCheck={false}
-              placeholder="you@example.com"
-              required
-              maxLength={LIMITS.emailMaxLength}
-              aria-invalid={fieldErrors.email ? true : undefined}
-              aria-describedby={fieldErrors.email ? emailErrorId : undefined}
-              onChange={() => clearFieldError("email")}
-            />
-            {fieldErrors.email ? (
-              <p className="field-error" id={emailErrorId}>
-                {fieldErrors.email}
-              </p>
-            ) : null}
+        <div className="signup-card-grid" key="form">
+          <div className="signup-card-intro">
+            <p className="signup-card-label">{signupCard.label}</p>
+            <h2 className="signup-card-title">{signupCard.heading}</h2>
+            <p className="signup-card-statement" id={statementId}>
+              {signupCard.statement}
+            </p>
+            <Identification />
           </div>
 
-          <p className="signup-statement">{consent.waitlist}</p>
-
-          <div className="signup-choices">
-            <div className="check">
-              <input type="checkbox" id={newsletterId} name={FIELD.newsletter} />
-              <label htmlFor={newsletterId}>{consent.newsletter}</label>
-            </div>
-
-            <div className="check">
-              <input
-                ref={termsRef}
-                type="checkbox"
-                id={termsId}
-                name={FIELD.terms}
-                required
-                aria-invalid={fieldErrors.terms ? true : undefined}
-                aria-describedby={fieldErrors.terms ? termsErrorId : undefined}
-                onChange={() => clearFieldError("terms")}
-              />
-              <label htmlFor={termsId}>
-                <TermsSentence hintId={newTabHintId} />
+          <form
+            ref={formRef}
+            className="signup-form"
+            method="post"
+            action={WAITLIST_ENDPOINT}
+            // The browser's own validation stays on until this component can show its inline messages.
+            noValidate={hydrated}
+            onSubmit={handleSubmit}
+          >
+            <div className="field signup-field">
+              <label className="field-label" htmlFor={emailId}>
+                {signupCard.emailLabel}
               </label>
-              {fieldErrors.terms ? (
-                <p className="field-error" id={termsErrorId}>
-                  {fieldErrors.terms}
+              <input
+                ref={emailRef}
+                className="input"
+                id={emailId}
+                type="email"
+                name={FIELD.email}
+                autoComplete="email"
+                inputMode="email"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                placeholder={signupCard.emailPlaceholder}
+                required
+                maxLength={LIMITS.emailMaxLength}
+                aria-invalid={fieldErrors.email ? true : undefined}
+                aria-describedby={
+                  fieldErrors.email ? `${emailErrorId} ${statementId}` : statementId
+                }
+                onChange={() => clearFieldError("email")}
+              />
+              {fieldErrors.email ? (
+                <p className="field-error" id={emailErrorId}>
+                  {fieldErrors.email}
                 </p>
               ) : null}
             </div>
+
+            <div className="signup-checks">
+              <div className="check">
+                <input type="checkbox" id={newsletterId} name={FIELD.newsletter} />
+                <label htmlFor={newsletterId}>{consent.newsletter}</label>
+              </div>
+
+              <div className="check">
+                <input
+                  ref={termsRef}
+                  type="checkbox"
+                  id={termsId}
+                  name={FIELD.terms}
+                  required
+                  aria-invalid={fieldErrors.terms ? true : undefined}
+                  aria-describedby={fieldErrors.terms ? termsErrorId : undefined}
+                  onChange={() => clearFieldError("terms")}
+                />
+                <label htmlFor={termsId}>
+                  <LinkedSentence text={consent.terms} links={TERMS_LINKS} hintId={newTabHintId} />
+                </label>
+                {fieldErrors.terms ? (
+                  <p className="field-error" id={termsErrorId}>
+                    {fieldErrors.terms}
+                  </p>
+                ) : null}
+              </div>
+            </div>
+
+            <input type="hidden" name={FIELD.consentVersion} value={CONSENT_VERSION} />
+            <input type="hidden" name={FIELD.source} value={source} />
+
+            {/* A trap for bots that fill in every field. People never see or reach it. */}
+            <div className="trap" aria-hidden="true">
+              <label htmlFor={trapId}>Leave this field empty</label>
+              <input
+                type="text"
+                id={trapId}
+                name={FIELD.honeypot}
+                tabIndex={-1}
+                autoComplete="off"
+              />
+            </div>
+
+            {formMessage ? <Notice tone="error">{formMessage}</Notice> : null}
+
+            <div className="signup-submit">
+              <Button type="submit" className="button-block" disabled={submitting}>
+                <RollText>{submitting ? signupCard.submitting : signupCard.submit}</RollText>
+              </Button>
+              <p className="hint signup-footnote">
+                <LinkedSentence
+                  text={consent.footnote}
+                  links={FOOTNOTE_LINKS}
+                  hintId={newTabHintId}
+                />
+              </p>
+            </div>
+
             <span id={newTabHintId} hidden>
-              Opens in a new tab
+              {signupCard.newTabHint}
             </span>
-          </div>
-
-          <input type="hidden" name={FIELD.consentVersion} value={CONSENT_VERSION} />
-          <input type="hidden" name={FIELD.source} value={SOURCE} />
-
-          {/* A trap for bots that fill in every field. People never see or reach it. */}
-          <div className="trap" aria-hidden="true">
-            <label htmlFor={trapId}>Leave this field empty</label>
-            <input type="text" id={trapId} name={FIELD.honeypot} tabIndex={-1} autoComplete="off" />
-          </div>
-
-          {formMessage ? <Notice tone="error">{formMessage}</Notice> : null}
-
-          <div className="signup-submit">
-            <Button type="submit" className="button-block" disabled={submitting}>
-              {submitting ? "Joining…" : "Join the waitlist"}
-            </Button>
-            <p className="hint">{consent.footnote}</p>
-          </div>
-        </form>
+          </form>
+        </div>
       )}
 
       {/* Always in the page, so the change of text is announced. */}
       <p className="visually-hidden" role="status">
         {submitting ? "Joining the waitlist…" : ""}
       </p>
-    </Card>
+    </div>
   );
 }

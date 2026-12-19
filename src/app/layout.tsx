@@ -1,12 +1,21 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
+import { MotionRuntime } from "@/components/motion";
 import { site, socials } from "@/content/site";
 import { getConfig } from "@/lib/config";
 import "./globals.css";
+import "./styles/motion.css";
+import "./styles/chrome.css";
+import "./styles/home.css";
+import "./styles/pages.css";
 
 /*
  * Inter Variable (weight and optical-size axes), self-hosted from ./fonts under the
  * SIL Open Font License (./fonts/Inter-OFL.txt). Nothing is fetched from a font CDN.
+ *
+ * The whole site is set in Inter's display cut ("Inter Display"), which in the
+ * variable font is the optical-size axis at 32. globals.css pins the axis there
+ * (body: font-variation-settings), so no separate display font file is needed.
  *
  * The family is split into two files by `unicode-range`, so the browser downloads the
  * extended-Latin file only on a page that contains such characters (a name or a postal
@@ -45,6 +54,22 @@ const interLatinExt = localFont({
   ],
 });
 
+/*
+ * IBM Plex Mono Medium, for the few small uppercase labels ("JOIN" in the phone
+ * header, "SOON" next to a channel). The Latin file of the official @ibm/plex-mono
+ * package, self-hosted under the SIL Open Font License (./fonts/IBMPlexMono-OFL.txt).
+ */
+const plexMono = localFont({
+  src: "./fonts/ibm-plex-mono-latin-500-normal.woff2",
+  weight: "500",
+  style: "normal",
+  display: "swap",
+  variable: "--font-plex-mono",
+  // Only small labels use it, and not on every screen size: not worth a preload.
+  preload: false,
+  adjustFontFallback: false,
+});
+
 const { siteUrl } = getConfig();
 const title = `${site.name} — ${site.tagline}`;
 const xHandle = socials.find((channel) => channel.id === "x")?.handle ?? undefined;
@@ -64,7 +89,7 @@ export const metadata: Metadata = {
     title,
     description: site.description,
   },
-  // A text-only card: the site has no images, and that includes share images.
+  // A text-only card: there is no share image.
   twitter: {
     card: "summary",
     title,
@@ -82,12 +107,17 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang={site.locale} className={`${interLatin.variable} ${interLatinExt.variable}`}>
+    <html
+      lang={site.locale}
+      className={`${interLatin.variable} ${interLatinExt.variable} ${plexMono.variable}`}
+    >
       <body>
         <a className="skip-link" href="#main">
           Skip to main content
         </a>
         {children}
+        {/* Everything that moves: in-view and scroll-linked effects, smooth wheel scrolling. */}
+        <MotionRuntime />
       </body>
     </html>
   );

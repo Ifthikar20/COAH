@@ -1,0 +1,409 @@
+/*
+ * The header and the footer (src/components/SiteHeader.tsx, SiteFooter.tsx,
+ * ChannelList.tsx and src/components/chrome/). Tokens come from globals.css.
+ *
+ * Breakpoints: phone below 810px, tablet from 810px, desktop from 1440px.
+ *
+ * Motion: the header's drop-in, the rolling labels and the fading footer links
+ * come from src/components/motion (classes in styles/motion.css). This file adds
+ * only the phone menu, with the same soft spring, behind
+ * prefers-reduced-motion: no-preference.
+ */
+
+/* ---------------------------------------------------------------------------
+   Header
+   --------------------------------------------------------------------------- */
+
+/* Not sticky: it lies over the top of the page and scrolls away with it. */
+.site-header {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: var(--z-header);
+  background: var(--color-bg);
+  color: var(--color-ink);
+}
+
+.site-header-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 var(--space-20);
+  min-height: var(--header-height);
+  max-width: var(--container-max);
+  margin-inline: auto;
+  padding: var(--header-pad-y) var(--header-pad-x);
+}
+
+/* The logo has no hover state. */
+.site-header-logo,
+.site-header-logo:hover {
+  display: block;
+  flex: none;
+  color: var(--color-ink);
+}
+
+.site-header-logo-mark {
+  display: block;
+  width: auto;
+  height: var(--logo-height);
+}
+
+.site-nav-list {
+  display: flex;
+  gap: var(--space-8);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* The page links roll on hover and change nothing else. */
+.site-nav-link,
+.site-nav-link:hover {
+  position: relative;
+  display: block;
+  font-size: var(--text-nav);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-nav);
+  letter-spacing: var(--tracking-normal);
+  white-space: nowrap;
+  color: var(--color-ink);
+}
+
+/* OURS: the page you are on is marked, in the muted colour. */
+.site-nav-link[aria-current="page"] {
+  color: var(--color-muted);
+}
+
+.site-nav-wide {
+  display: block;
+}
+
+.site-nav-phone {
+  display: none;
+}
+
+/* Plain text where the reference shows an address: grey on hover, at once, and no roll. */
+.site-header-cta {
+  position: relative;
+  flex: none;
+  font-size: var(--text-body-sm);
+  font-weight: var(--weight-regular);
+  line-height: var(--leading-body);
+  letter-spacing: var(--tracking-normal);
+  white-space: nowrap;
+  color: var(--color-link);
+}
+
+.site-header-cta:hover {
+  color: var(--color-link-hover);
+}
+
+/* The text keeps its measured size; the area that takes a click or a tap is 44px tall. */
+.site-nav-link::after,
+.site-header-cta::after,
+.site-header-join::after {
+  content: "";
+  position: absolute;
+  inset: 50% calc(var(--space-8) / -2) auto;
+  height: 44px;
+  transform: translateY(-50%);
+}
+
+.site-header-phone {
+  display: none;
+}
+
+.site-header-join,
+.site-header-join:hover {
+  position: relative;
+  font-family: var(--font-mono);
+  font-variation-settings: normal;
+  font-size: var(--text-mono);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-mono);
+  letter-spacing: normal;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--color-ink);
+}
+
+/* A 24px icon in a 44px button. The negative margin keeps the layout to the icon's size. */
+.menu-button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  min-height: 0;
+  margin: -10px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  appearance: none;
+}
+
+/* A 24px window onto the two icons, which sit side by side and slide across it. */
+.menu-icon {
+  display: flex;
+  gap: var(--space-10);
+  width: 24px;
+  height: 24px;
+  overflow: clip;
+}
+
+.menu-icon svg {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.site-header[data-menu="open"] .menu-icon svg {
+  transform: translateX(calc(-24px - var(--space-10)));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .menu-icon svg {
+    transition: transform var(--dur-spring-soft) var(--spring-soft);
+  }
+}
+
+/* Phone: logo, "JOIN", menu button. The bar grows downwards to show the page links. */
+@media (max-width: 809.98px) {
+  .site-header {
+    height: var(--header-height);
+    overflow: hidden;
+  }
+
+  .site-header[data-menu="open"] {
+    height: var(--menu-height, auto);
+  }
+
+  .site-header-bar {
+    flex-wrap: wrap;
+  }
+
+  .site-header-cta {
+    display: none;
+  }
+
+  .site-header-phone {
+    display: flex;
+    align-items: center;
+    gap: var(--space-20);
+  }
+
+  /* Hidden, not just clipped, while the menu is closed: the links take no focus. */
+  .site-nav {
+    flex: 0 0 100%;
+    margin-top: var(--space-24);
+    visibility: hidden;
+  }
+
+  .site-header[data-menu="open"] .site-nav {
+    visibility: visible;
+  }
+
+  .site-nav-list {
+    flex-direction: column;
+  }
+
+  .site-nav-link,
+  .site-nav-link:hover {
+    font-size: var(--text-menu-link);
+    line-height: var(--leading-menu-link);
+  }
+
+  .site-nav-link::after {
+    content: none;
+  }
+
+  .site-nav-wide {
+    display: none;
+  }
+
+  .site-nav-phone {
+    display: block;
+  }
+}
+
+@media (max-width: 809.98px) and (prefers-reduced-motion: no-preference) {
+  .site-header {
+    transition: height var(--dur-spring-soft) var(--spring-soft);
+  }
+
+  /* Closing: the links stay visible until the bar has finished shrinking over them. */
+  .site-nav {
+    transition: visibility 0s linear var(--dur-spring-soft);
+  }
+
+  .site-header[data-menu="open"] .site-nav {
+    transition-delay: 0s;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Footer
+   --------------------------------------------------------------------------- */
+
+.site-footer {
+  padding: var(--footer-pad-top) var(--gutter-footer) var(--footer-pad-bottom);
+  background: var(--color-footer-bg);
+  color: var(--color-on-dark);
+}
+
+.site-footer-inner {
+  display: flex;
+  flex-direction: column;
+  gap: var(--footer-gap);
+  max-width: var(--container-max);
+  margin-inline: auto;
+}
+
+/* The lists sit beside the headline, flush right; where they do not fit, they wrap under it. */
+.site-footer-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--footer-gap) var(--footer-list-gap);
+}
+
+.site-footer-headline {
+  max-width: var(--footer-headline-max);
+  margin: 0;
+  font-size: var(--text-h3);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-h3);
+  letter-spacing: var(--tracking-tight);
+  text-wrap: balance;
+  color: var(--color-on-dark);
+}
+
+.site-footer-lists {
+  display: flex;
+  flex: none;
+  gap: var(--footer-list-gap);
+}
+
+.footer-list-title {
+  margin: 0 0 var(--footer-heading-gap);
+  font-size: var(--text-footer-link);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-footer-link);
+  letter-spacing: var(--tracking-tight);
+  text-transform: uppercase;
+  color: var(--color-on-dark);
+}
+
+/* Half of the gap between links is padding inside each one, so the rows touch and are easy to hit. */
+.footer-list ul {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  margin: calc(var(--footer-link-gap) / -2) 0;
+  padding: 0;
+  list-style: none;
+}
+
+.footer-list a,
+.footer-list a:hover,
+.channel-upcoming {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-8);
+  min-width: var(--target-min);
+  padding-block: calc(var(--footer-link-gap) / 2);
+  font-size: var(--text-footer-link);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-footer-link);
+  letter-spacing: var(--tracking-normal);
+  white-space: nowrap;
+  color: var(--color-on-dark);
+}
+
+/* Links are at half strength until hovered or focused: that is the motion class on them.
+   A channel that is not live yet stays at half strength; the page you are on is at full. */
+.channel-upcoming {
+  opacity: var(--opacity-on-dark-muted);
+}
+
+.footer-list a[aria-current="page"] {
+  opacity: 1;
+}
+
+/* "Soon", beside a channel that has no address yet. */
+.channel-soon {
+  font-family: var(--font-mono);
+  font-variation-settings: normal;
+  font-size: var(--text-mono);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-mono);
+  letter-spacing: normal;
+  text-transform: uppercase;
+}
+
+/* The operator line and the copyright: 80px under the lists, 40px above the wordmark. */
+.site-footer-meta {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-8) var(--space-40);
+  margin-bottom: calc(var(--space-40) - var(--footer-gap));
+  font-size: var(--text-caption);
+  font-weight: var(--weight-regular);
+  line-height: var(--leading-body);
+  letter-spacing: var(--tracking-normal);
+  color: var(--color-on-dark);
+  opacity: var(--opacity-on-dark-muted);
+}
+
+.site-footer-meta p {
+  margin: 0;
+}
+
+.site-footer-meta .site-footer-copyright {
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+/* The owner's mark, as wide as the footer. It has no hover, no reveal and no scroll effect. */
+.site-footer-wordmark {
+  color: var(--color-on-dark);
+}
+
+.site-footer-wordmark-logo {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+/* Phone: one column, everything on the left; the lists two by two. */
+@media (max-width: 809.98px) {
+  .site-footer-lists {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    flex: 0 0 100%;
+    gap: var(--space-40);
+  }
+
+  .site-footer-meta {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .site-footer-meta .site-footer-copyright {
+    margin-left: 0;
+  }
+}
+
+@media (forced-colors: active) {
+  .site-footer {
+    border-top: 1px solid CanvasText;
+  }
+}

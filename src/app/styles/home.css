@@ -1,0 +1,413 @@
+/*
+ * The home page, and the sign-up panel with its card (also used on /newsletter).
+ * Tokens come from :root in src/app/globals.css. Values that exist only here are
+ * declared once on .signup-panel and .home below.
+ */
+
+/* ==========================================================================
+   Sign-up panel: the one photograph, with the frosted card on it
+   ========================================================================== */
+
+.signup-panel {
+  /* The photograph's average colour, shown until the placeholder decodes. */
+  --signup-photo-tone: #c8cedf;
+  /* Sky above and below the card. The panel hugs the card; it is never a full screen. */
+  --signup-band: 72px;
+  --signup-side: var(--space-40);
+  /* The card: frosted where the browser can blur what is behind it, near-solid where it cannot. */
+  --signup-glass: rgb(255 255 255 / 0.68);
+  --signup-solid: rgb(255 255 255 / 0.95);
+  --signup-edge: rgb(255 255 255 / 0.6);
+  --signup-blur: 28px;
+  --signup-card-pad: var(--space-40);
+  --signup-card-radius: var(--radius-media);
+  --signup-card-wide: 920px; /* two columns */
+  --signup-card-narrow: 560px; /* one column */
+  --signup-columns-gap: 64px;
+  --signup-gap: var(--space-20);
+
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  width: calc(100% - 2 * var(--gutter-panel));
+  max-width: calc(var(--container-max) - 2 * var(--gutter-panel));
+  margin-inline: auto;
+  padding: var(--signup-band) var(--signup-side);
+  border-radius: var(--radius-panel);
+  overflow: hidden;
+  overflow: clip;
+  container: signup-panel / inline-size;
+  /* The header scrolls away with the page, so the panel only needs a little air above it. */
+  scroll-margin-top: var(--space-20);
+}
+
+/* The photograph fills the panel behind the card. It is absolutely placed, so it cannot shift the layout. */
+.signup-panel-media {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  display: block;
+  background-color: var(--signup-photo-tone);
+  /* A 24 by 15 pixel copy of the photograph, stretched: a blur that is there before the real file. */
+  background-image: url("data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAA0JCgsKCA0LCgsODg0PEyAVExISEyccHhcgLikxMC4pLSwzOko+MzZGNywtQFdBRkxOUlNSMj5aYVpQYEpRUk//2wBDAQ4ODhMREyYVFSZPNS01T09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT0//wAARCAAPABgDASIAAhEBAxEB/8QAGAAAAgMAAAAAAAAAAAAAAAAAAAQBAwb/xAAgEAACAgEEAwEAAAAAAAAAAAABAgADEQQSITEiMkFR/8QAFgEBAQEAAAAAAAAAAAAAAAAAAgED/8QAGhEAAgIDAAAAAAAAAAAAAAAAABECEwExUf/aAAwDAQACEQMRAD8A171lK/Hk55la6NbQT64McA21EL+dmRtOzBOZriaaDKLTEW0iVZAUMx+wjqotYLck9wlt6Gl6P//Z")
+  background-position: center;
+  background-size: cover;
+}
+
+.signup-panel-media img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 50%;
+  user-select: none;
+}
+
+/* --------------------------------------------------------------------------
+   The card. Its controls are the shared ones (.field, .input, .check, .button,
+   .notice in globals.css); this file lays them out and puts them on glass.
+   -------------------------------------------------------------------------- */
+
+.signup-card {
+  /* On glass, control outlines and the error red take a darker shade: the surface is
+     not white, and both must keep their contrast over the bluest part of the sky. */
+  --color-control-line: var(--color-muted);
+  --color-error: #a1201a;
+
+  position: relative;
+  width: min(100%, var(--signup-card-narrow));
+  padding: var(--signup-card-pad);
+  border-radius: var(--signup-card-radius);
+  background: var(--signup-solid);
+  color: var(--color-ink);
+}
+
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .signup-card {
+    background: var(--signup-glass);
+    box-shadow: inset 0 0 0 1px var(--signup-edge);
+    -webkit-backdrop-filter: blur(var(--signup-blur)) saturate(1.4);
+    backdrop-filter: blur(var(--signup-blur)) saturate(1.4);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .signup-card {
+    background: var(--signup-solid);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .signup-card {
+    border: 1px solid CanvasText;
+  }
+}
+
+.signup-card-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-24);
+}
+
+.signup-card-intro {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-12);
+  min-width: 0;
+}
+
+.signup-card-label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-body);
+  color: var(--color-muted);
+}
+
+/* A small solid dot: the list is open. */
+.signup-card-label::before {
+  content: "";
+  flex: none;
+  width: var(--space-8);
+  height: var(--space-8);
+  border-radius: 50%;
+  background: var(--color-ink);
+}
+
+.signup-card-title {
+  font-size: var(--text-h3);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-h3);
+  letter-spacing: var(--tracking-tight);
+  text-wrap: balance;
+}
+
+.signup-card-statement {
+  font-size: var(--text-body-sm);
+  line-height: var(--leading-body);
+}
+
+.signup-card-operator {
+  overflow-wrap: anywhere;
+}
+
+/* Every link on the card sits in a sentence: underlined, and heavier under the pointer. */
+.signup-card a:not([class]) {
+  color: inherit;
+  text-decoration-line: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.18em;
+}
+
+@media (hover: hover) {
+  .signup-card a:not([class]):hover {
+    color: inherit;
+    text-decoration-thickness: 2px;
+  }
+}
+
+.signup-form,
+.signup-result {
+  display: flex;
+  flex-direction: column;
+  gap: var(--signup-gap);
+  min-width: 0;
+}
+
+.signup-checks {
+  display: grid;
+  gap: var(--space-12);
+}
+
+.signup-submit {
+  display: grid;
+  gap: var(--space-12);
+}
+
+.signup-result-text {
+  font-size: var(--text-body-sm);
+  line-height: var(--leading-body);
+}
+
+.signup-address {
+  font-weight: var(--weight-semibold);
+}
+
+/* --------------------------------------------------------------------------
+   Layout by width. The panel is the container: the card goes to two columns
+   once it can be about 900px wide.
+   -------------------------------------------------------------------------- */
+
+@container signup-panel (min-width: 900px) {
+  .signup-card {
+    --signup-card-pad: 48px;
+    width: min(100%, var(--signup-card-wide));
+  }
+
+  .signup-card-grid {
+    grid-template-columns: minmax(0, 0.92fr) minmax(0, 1fr);
+    column-gap: var(--signup-columns-gap);
+  }
+
+  .signup-card-intro {
+    gap: var(--space-16);
+  }
+
+  .signup-card-statement {
+    font-size: var(--text-lead-sm);
+    font-weight: var(--weight-medium);
+    line-height: var(--leading-lead);
+  }
+
+  /* The small print sits at the foot of the left column, level with the end of the form. */
+  .signup-card-operator {
+    margin-top: auto;
+    padding-top: var(--space-24);
+  }
+
+  .signup-result {
+    justify-content: center;
+  }
+}
+
+/* Phone: the card is 12px inside the panel's sides, with 40px of sky above and below. */
+@media (max-width: 809.98px) {
+  .signup-panel {
+    --signup-band: var(--space-40);
+    --signup-side: var(--space-12);
+    --signup-card-pad: var(--space-20);
+    /* Concentric with the panel's corner: 40px less the 12px inset. */
+    --signup-card-radius: calc(var(--radius-panel) - var(--space-12));
+    --signup-gap: var(--space-16);
+  }
+
+  .signup-card-grid {
+    gap: var(--space-20);
+  }
+
+  .signup-card-intro {
+    gap: var(--space-8);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Entrance. Plain CSS, so it runs without JavaScript and cannot hold the form
+   back: the panel fades and rises as the reference's in-view effect does, the
+   photograph settles from a slight zoom, and the card's parts follow in a
+   quick stagger. All of it is over 600ms after the first paint, and it fills
+   backwards only, so nothing is left on the elements afterwards.
+   -------------------------------------------------------------------------- */
+
+@keyframes signup-panel-in {
+  from {
+    /* Not quite zero, so the photograph counts as painted from the first frame. */
+    opacity: 0.001;
+    transform: translateY(var(--rise-block));
+  }
+}
+
+@keyframes signup-photo-settle {
+  from {
+    transform: scale(1.08);
+  }
+}
+
+@keyframes signup-part-in {
+  from {
+    opacity: 0.001;
+    transform: translateY(var(--rise-token));
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .signup-panel {
+    animation: signup-panel-in var(--dur-in-view) var(--ease-std) backwards;
+  }
+
+  .signup-panel-media img {
+    animation: signup-photo-settle var(--dur-in-view) var(--ease-std) backwards;
+  }
+
+  .signup-card-intro,
+  .signup-form > :where(.field, .signup-checks, .signup-submit),
+  .signup-result {
+    animation: signup-part-in 360ms var(--ease-std) backwards;
+  }
+
+  .signup-card-intro {
+    animation-delay: 60ms;
+  }
+
+  .signup-form > .field,
+  .signup-result {
+    animation-delay: 120ms;
+  }
+
+  .signup-form > .signup-checks {
+    animation-delay: 180ms;
+  }
+
+  .signup-form > .signup-submit {
+    animation-delay: 240ms;
+  }
+}
+
+/* ==========================================================================
+   Home page
+   ========================================================================== */
+
+/* A titled section in the reference's "what we do" shape: the shared title row, then a
+   short sentence on the left and the content in the right-hand half. */
+.home-titled {
+  margin-top: var(--section-pad-y);
+}
+
+.home-titled:last-child {
+  margin-bottom: var(--section-pad-y);
+}
+
+.home-titled > .section-title-row {
+  margin-top: 0;
+}
+
+/* The row sits 40px under the title row (the shared rule for what a title row introduces). */
+.home-titled-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-80);
+  width: 100%;
+  max-width: var(--container-max);
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+
+.home-titled-intro {
+  flex: none;
+  width: 100%;
+  max-width: var(--measure-short);
+  font-size: var(--text-lead);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-lead);
+}
+
+/* Rows, then (as on the reference) a pill 40px under them. */
+.home-titled-content {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-40);
+  width: calc(100% - var(--col-half-start));
+  min-width: 0;
+}
+
+.home-titled-content > * {
+  margin-top: 0;
+}
+
+/* Tablet, as the reference: a 320px sentence, an 80px gap, the rows in what is left. */
+@media (max-width: 1199.98px) {
+  .home-titled-intro {
+    flex: 0 1 320px;
+    width: auto;
+    max-width: 320px;
+  }
+
+  .home-titled-content {
+    flex: 1 1 0;
+    width: auto;
+  }
+}
+
+/* Phone: the sentence, 80px, then the rows. */
+@media (max-width: 809.98px) {
+  .home-titled-row {
+    flex-direction: column;
+  }
+
+  .home-titled-intro {
+    flex: none;
+    width: 100%;
+    max-width: var(--measure-short);
+  }
+
+  .home-titled-content {
+    flex: none;
+    width: 100%;
+  }
+}
+
+/* One muted line above the questions. */
+.home-questions-intro {
+  max-width: var(--measure-body);
+  font-size: var(--text-lead-sm);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-lead);
+  color: var(--color-muted);
+}

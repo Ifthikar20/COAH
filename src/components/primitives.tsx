@@ -14,16 +14,26 @@ import { isTodo } from "@/content/legal";
 export { Button, ButtonLink, Card, Notice } from "@/components/elements";
 
 /**
- * Page frame for secondary pages: header, a centered main column, footer.
- * It renders the page's only <main> (the target of the skip link), so pass
- * the content itself as children, not another <main>.
+ * Page frame: header, the page's only <main id="main"> (the target of the skip
+ * link) and footer. Pass the content itself as children, not another <main>.
+ *
+ * `width` picks the layout of the main area:
+ *
+ * - "full": nothing but the frame. For pages composed from the blocks in
+ *   src/components/blocks.tsx, which bring their own gutters and spacing
+ *   (start with <PageTitle> or <HeroStatement>).
+ * - "narrow" (default): a utility page, such as "confirm your email". The <h1>
+ *   that opens the first <Card> becomes the page title, 200px from the top as
+ *   on the reference's simple pages, and the cards sit centred in a flat
+ *   rounded panel beneath it.
+ * - "wide": a long document. Put a <LegalDocument> inside.
  */
 export function PageShell({
   children,
   width = "narrow",
 }: {
   children: ReactNode;
-  width?: "narrow" | "wide";
+  width?: "narrow" | "wide" | "full";
 }) {
   return (
     <div className="page-shell" data-width={width}>
@@ -51,7 +61,12 @@ export function Fill({ value }: { value: string }) {
   );
 }
 
-/** Long-form legal text: title, last-updated date, then plain semantic HTML as children. */
+/**
+ * Long-form legal text: the title, a muted "last updated" line, then plain
+ * semantic HTML as children, set in one reading column. On a wide screen a
+ * contents list among the children (a <nav>) moves into the left-hand column
+ * and stays in view.
+ */
 export function LegalDocument({
   title,
   lastUpdated,

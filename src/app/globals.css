@@ -1,27 +1,45 @@
 /*
- * Core of a Human: the design system, in one file.
+ * Core of a Human: the design system.
  *
  *   1. Tokens       Every colour, type size, space, width, radius and line is a custom
- *                   property on :root. A re-skin starts (and mostly ends) there. The
- *                   typeface itself is loaded in layout.tsx.
- *   2. Base         Element defaults and the focus ring.
- *   3. Helpers      Small shared classes (listed below).
- *   4. Site frame   Header, footer, wordmark.
- *   5. Primitives   One block per component in src/components/primitives.tsx.
+ *                   property on :root. The values are measurements of the reference
+ *                   design; the ones marked OURS cover what it lacks (focus, errors, forms).
+ *                   The typefaces themselves are loaded in layout.tsx.
+ *   2. Base         Element defaults, links, focus ring, selection, skip link.
+ *   3. Type roles   One class per text role (.t-hero, .t-h1 … .t-mono).
+ *   4. Helpers      Small shared classes (listed below).
+ *   5. Buttons      .button and .pill (the black pill), .text-link.
  *   6. Forms        Form controls, by class and as plain elements inside a card.
- *   7. Home page    Intro, sign-up card, facts.
- *   8. Motion       Everything that moves, behind prefers-reduced-motion.
+ *   7. Primitives   One block per component in src/components/primitives.tsx: the page
+ *                   frames (blocks page, utility page, long document), Card, Notice, Fill.
+ *   8. Long-form    .prose, for the legal documents.
+ *   9. Blocks       One block per component in src/components/blocks.tsx.
+ *  10. Transitions  The few plain transitions, behind prefers-reduced-motion.
+ *
+ * The other stylesheets build on this one: styles/motion.css (everything that moves),
+ * styles/chrome.css (header, footer), styles/home.css (home page, sign-up panel and
+ * card), styles/pages.css (content pages).
+ *
+ * Breakpoints (custom properties cannot be used in media queries, so they are written
+ * out): phone below 810px, tablet 810 to 1439px, desktop from 1440px. The large type
+ * sizes and the two-column layouts that need room hold down to 1200px.
  *
  * Classes for use in pages. Plain form elements inside a <Card> need no class at all;
  * the classes give the same look anywhere else and add layout.
  *
  *   .container        centred column with the page gutters
  *   .visually-hidden  for screen readers only
- *   .label            small muted label, drawn inside [ square brackets ]
- *   .tag              small outlined pill, for example "Soon"
+ *   .t-*              a text role: .t-hero .t-h1 .t-h2 .t-h3 .t-h4 .t-h5 .t-label
+ *                     .t-lead-lg .t-lead .t-lead-sm .t-body .t-body-sm .t-caption .t-mono
+ *   .muted            the muted text colour
+ *   .label            small muted label
+ *   .tag              small mono status, for example "Soon"
  *   .hint             small muted supporting text
+ *   .divider          the 2px rule between two parts of a page
  *   .actions          a row of buttons that wraps
+ *   .button           the pill button; data-variant="primary|secondary|quiet|danger"
  *   .button-block     makes a .button fill its row
+ *   .pill, .text-link the link forms of the button and of a bare text link (blocks.tsx)
  *   .field            a label, its control and its messages, stacked
  *   .field-label      the label of a text field (a plain <label> in a card)
  *   .input            a text field (a plain <input type="email|text|…"> in a card)
@@ -29,7 +47,10 @@
  *                       <div class="check"><input type="checkbox" id="x" /><label for="x">…</label></div>
  *                     (a plain <label><input type="checkbox" /> …</label> in a card looks the same)
  *   .field-error      the message for one field; point the field's aria-describedby at it
+ *   .notice           an inline status message; data-tone="info|success|error"
  *   .table-scroll     wrapper that lets a wide table scroll sideways on a small screen
+ *   .on-dark          put on a dark area so focus rings and selections inside it stay visible
+ *                     (.on-inverse does the same; the footer has it built in)
  */
 
 /* ---------------------------------------------------------------------------
@@ -39,85 +60,266 @@
 :root {
   color-scheme: light;
 
-  /* Colour. Strict monochrome: a hue appears only to signal a state. */
+  /* colour */
   --color-bg: #ffffff; /* keep in step with themeColor in layout.tsx */
-  --color-surface: #f5f5f5; /* cards */
+  --color-ink: #000000;
+  --color-ink-soft: #1a1a1a; /* secondary body text */
+  --color-muted: #4d5153; /* meta, labels, link hover: 8.0:1 on white, 7.1:1 on the surface */
+  --color-line: #e6e6e6; /* hairlines, divider: decoration only */
+  --color-surface: #f2f2f2; /* flat panels */
+  --color-surface-strong: #e6e6e6; /* the darker flat panel */
+  --color-footer-bg: #000000;
+  --color-on-dark: #ffffff;
+  --opacity-on-dark-muted: 0.5; /* footer links at rest (5.3:1 on black); 1 on hover */
+  /* Big statement before its reveal; 1 after. The reference measures 0.4, which is 2.85:1
+     on white; 0.45 is 3.36:1, enough for text this large, and looks the same. */
+  --opacity-statement-rest: 0.45;
+  --color-link: #000000;
+  --color-link-hover: #4d5153;
+  --color-button-bg: #000000;
+  --color-button-ink: #ffffff;
+
+  /* colour: OURS (the reference has no forms, states or focus styling) */
   --color-field: #ffffff; /* form controls */
-  --color-ink: #0a0a0a; /* text, solid buttons, control borders */
-  --color-ink-soft: #333333; /* solid ink, hovered */
-  --color-muted: #5c5c5c; /* secondary text: 6.1:1 on the surface, 6.7:1 on the page */
-  --color-line: #e2e2e2; /* hairlines */
-  --color-line-strong: #c9c9c9; /* outlines of small decorative shapes */
-  --color-wordmark: #eeeeee; /* the decorative footer wordmark */
-  --color-focus: var(--color-ink);
-  --color-error: #b3261e;
+  --color-control-line: #767676; /* borders of form controls: 4.5:1 on white, 4.0:1 on the surface */
+  --color-focus: #000000;
+  --color-focus-on-dark: #ffffff;
+  --color-error: #b3261e; /* 6.5:1 on white */
   --color-error-surface: #fcf1f0;
-  --color-success: #17663a;
+  --color-success: #17663a; /* 7.0:1 on white */
   --color-success-surface: #eff7f2;
   --color-attention-surface: #fff1a8; /* values the owner still has to fill in */
 
-  /* Type */
-  --font-sans:
-    var(--font-inter-ext), var(--font-inter), system-ui, -apple-system, "Segoe UI", Roboto,
-    "Helvetica Neue", Arial, sans-serif;
+  /* fonts: Inter at its display optical size (see body) is the reference's "Inter Display" */
+  --font-display: var(--font-inter-ext), var(--font-inter), Arial, sans-serif; /* used for all text */
+  --font-text: var(--font-inter-ext), var(--font-inter), Arial, sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, "SF Mono", Menlo, Consolas, monospace; /* small uppercase labels only */
+  --font-optical-size: 32; /* OURS: the "opsz" axis value that turns Inter into Inter Display */
   --weight-regular: 400;
   --weight-medium: 500;
-  --weight-strong: 600;
-  --text-xs: 0.75rem;
-  --text-sm: 0.875rem;
-  --text-body-sm: 0.9375rem;
-  --text-base: 1rem;
-  --text-md: 1.125rem;
-  --text-lg: 1.375rem;
-  --text-xl: clamp(1.625rem, 1.3rem + 1.4vw, 2.125rem);
-  --text-2xl: clamp(2.125rem, 1.5rem + 2.8vw, 3.5rem);
-  /* Grows with the window's width and is capped by its height, so the headline
-     never pushes the sign-up card off a short laptop screen. */
-  --text-display: clamp(2.75rem, min(1rem + 6.5vw, 11vh), 5.5rem);
-  --leading-display: 1.02;
-  --leading-heading: 1.12;
-  --leading-snug: 1.3;
-  --leading-body: 1.55;
-  --leading-prose: 1.7;
-  --tracking-display: -0.035em;
-  --tracking-heading: -0.022em;
-  --tracking-label: 0.01em;
+  --weight-semibold: 600;
+  --weight-bold: 700;
+  --weight-black: 900; /* footer wordmark */
+  --tracking-tight: -0.04em; /* display, h1, h2, h3, h5, footer list heading, wordmark */
+  --tracking-normal: -0.02em; /* everything else */
 
-  /* Space: one scale for margins, gaps and padding. */
-  --space-1: 0.25rem;
-  --space-2: 0.5rem;
-  --space-3: 0.75rem;
-  --space-4: 1rem;
-  --space-5: 1.5rem;
-  --space-6: 2rem;
-  --space-7: 3rem;
-  --gutter: clamp(1.25rem, 5vw, 2.5rem);
-  --section-gap: clamp(3.5rem, 9vw, 7rem);
-  --card-padding: clamp(1.5rem, 6vw, 3rem);
+  /* type scale: desktop (>= 1440) */
+  --text-hero: 128px;
+  --leading-hero: 1; /* weight 700 */
+  --text-h1: 72px;
+  --leading-h1: 1; /* weight 600 */
+  --text-h2: 64px;
+  --leading-h2: 1.2; /* weight 600 */
+  --text-h3: 48px;
+  --leading-h3: 1.1; /* weight 600 */
+  --text-h4: 32px;
+  --leading-h4: 1.2; /* weight 600, tracking normal */
+  --text-h5: 24px;
+  --leading-h5: 1.4; /* weight 600, tracking tight */
+  --text-label: 16px;
+  --leading-label: 1.4; /* weight 600 */
+  --text-lead-lg: 32px;
+  --leading-lead: 1.2; /* weight 500 */
+  --text-lead: 24px; /* weight 500 */
+  --text-lead-sm: 20px; /* weight 500 */
+  --text-body: 20px;
+  --leading-body: 1.4; /* weight 400 */
+  --text-body-sm: 16px; /* weight 400 */
+  --text-caption: 14px; /* weight 400; the smallest size on the site */
+  --text-nav: 16px;
+  --leading-nav: 1; /* weight 500 */
+  --text-button: 16px;
+  --leading-button: 1; /* weight 400 */
+  --text-footer-link: 16px;
+  --leading-footer-link: 1.2; /* weight 500 */
+  --text-mono: 14px;
+  --leading-mono: 1.2; /* weight 500, uppercase */
+  --text-menu-link: 32px;
+  --leading-menu-link: 1.2; /* weight 500, phone menu */
 
-  /* Widths. Custom properties cannot be used in media queries, so the two
-     breakpoints are written out where they are used: 26rem (small phones get a
-     tighter header) and 40rem (the facts go from one column to three). */
-  --width-page: 75rem;
-  --width-card: 44rem; /* the sign-up card */
-  --width-narrow: 36rem; /* PageShell, default */
-  --width-wide: 46rem; /* PageShell width="wide": long documents */
-  --width-text: 38rem; /* the longest comfortable line of running text */
+  /* spacing */
+  --space-8: 8px;
+  --space-10: 10px;
+  --space-12: 12px;
+  --space-16: 16px;
+  --space-20: 20px;
+  --space-24: 24px;
+  --space-32: 32px;
+  --space-40: 40px;
+  --space-80: 80px;
+  --space-120: 120px;
+  --section-pad-y: 120px; /* between the sections of a page */
+  --hero-pad-top: 240px; /* statement-hero pages */
+  --title-pad-top: 200px; /* OURS (name): title pages, utility pages, 404 */
+  --title-block-height: clamp(240px, 28vh, 360px); /* OURS: the short title block above the sign-up panel */
 
-  /* Shape */
-  --radius-card: 1.5rem;
-  --radius-control: 0.75rem;
-  --radius-small: 0.375rem;
-  --radius-pill: 999px;
+  /* layout */
+  --gutter: 20px;
+  --gutter-panel: 16px; /* rounded panels */
+  --gutter-footer: 40px;
+  --container-max: 1920px;
+  --header-height: 60px;
+  --header-pad-y: 16px;
+  --header-pad-x: 20px;
+  --logo-width: 100px;
+  --logo-height: 28px;
+  --col-content-start: 30%; /* label | content rows: content column begins here (width 70%) */
+  --col-half-start: 50%; /* label | content rows with a short text column */
+  --col-grid-width: 60%; /* label | two-column grid */
+  --col-grid-item: 380px; /* max 400px */
+  --col-grid-gap: 80px;
+  --measure-statement: 80%; /* statement hero */
+  --measure-lead: 80%; /* of the content column */
+  --measure-body: 640px;
+  --measure-short: 400px;
+  --measure-cta: 560px;
+  --measure-label: 240px;
+  --grid-gap-x: 20px;
+  --grid-gap-y: 80px;
+  --detail-row-height: 59px;
+  --detail-row-gap: 10px;
+
+  /* shapes */
+  --radius-panel: 40px; /* panels, cards on panels */
+  --radius-media: 24px; /* the reference's second radius */
+  --radius-pill: 56px;
+  --line-hairline: 1px solid var(--color-line);
+  --divider-height: 2px;
+  --button-height: 48px;
+  --button-pad-x: 32px;
+  --button-pad-y: 16px;
+
+  /* shapes: OURS */
+  --radius-card: var(--radius-panel); /* a white card inside a flat panel */
+  --radius-card-phone: 28px; /* the card sits 12px inside the panel's 40px corner */
+  --radius-notice: 20px;
+  --radius-check: 6px;
+  --control-height: var(--button-height); /* text fields match the pill */
+  --control-pad-x: 24px;
+  --check-size: 20px;
+  --focus-width: 2px;
+  --focus-offset: 2px;
+  --target-min: 24px; /* the smallest target WCAG 2.2 allows */
+
+  /* image panel */
+  --panel-height: 100vh;
+  --panel-gap: 20px;
+  --hero-image-height: 100vh;
+  --cta-block-height: 100vh;
+
+  /* flat panels and the utility-page panel: OURS, built from the reference's cards and panels */
+  --flat-panel-min-height: 400px;
+  --flat-panel-pad: 20px 20px 32px;
+  --card-width: 560px;
+  --card-pad: 40px;
+  --card-gap: 16px;
+  --utility-panel-min-height: max(60vh, 480px);
+  --utility-panel-pad-y: 48px;
+  --utility-panel-pad-x: 16px;
+
+  /* footer */
+  --footer-pad-top: 120px;
+  --footer-pad-bottom: 40px;
+  --footer-gap: 80px;
+  --footer-list-gap: 80px; /* between the lists */
+  --footer-link-gap: 10px;
+  --footer-heading-gap: 16px;
+  --footer-headline-max: 50%;
+
+  /* layers */
+  --z-header: 3;
+  --z-skip-link: 10;
+
+  /* motion: the reference's durations, easings and springs, for plain transitions.
+     (styles/motion.css holds the effects themselves.) */
+  --duration-fast: 150ms; /* OURS: colour and border changes of form controls */
+  --duration-hover: 400ms;
+  --duration-in-view: 600ms;
+  --duration-load: 800ms;
+  --ease-std: cubic-bezier(0.44, 0, 0.56, 1);
+  --ease-contact: cubic-bezier(0.82, 0, 0.56, 1);
+  --ease-team: cubic-bezier(0.9, 0, 0.56, 1);
+  --ease-navroll: cubic-bezier(0.82, 0.08, 0.29, 1);
+  /* the measured springs as cubic-beziers (for browsers without linear()) … */
+  --spring-flat-bezier: cubic-bezier(0.284, 0.538, 0.103, 1.05); /* 800ms or 400ms */
+  --spring-soft-bezier: cubic-bezier(0.318, 0.59, 0.067, 1.148); /* 380ms */
+  --spring-softer-bezier: cubic-bezier(0.334, 0.604, 0.073, 1.178); /* 390ms */
+  /* … and exactly: critically damped (800ms text, 400ms rolling text) */
+  --spring-flat: linear(
+    0, 0.079, 0.236, 0.403, 0.551, 0.671, 0.764, 0.833, 0.883, 0.919, 0.944, 0.962, 0.974, 0.983,
+    0.988, 0.992, 0.995, 0.997, 0.998, 0.998, 1
+  );
+  /* 0.4s, bounce 0.2: use with 380ms */
+  --spring-soft: linear(
+    0, 0.073, 0.23, 0.41, 0.577, 0.717, 0.824, 0.901, 0.953, 0.985, 1.004, 1.012, 1.015, 1.015,
+    1.012, 1.01, 1.007, 1.005, 1.003, 1.002, 1
+  );
+  /* 0.45s, bounce 0.25: use with 390ms */
+  --spring-softer: linear(
+    0, 0.067, 0.217, 0.395, 0.565, 0.71, 0.825, 0.908, 0.965, 1, 1.019, 1.027, 1.028, 1.025, 1.021,
+    1.016, 1.011, 1.007, 1.004, 1.002, 1
+  );
+
+  /* Older names, still used by src/app/_legal/legal.module.css. New code uses the names above. */
+  --space-1: 4px;
+  --space-2: var(--space-8);
+  --space-3: var(--space-12);
+  --space-4: var(--space-16);
+  --space-5: var(--space-24);
+  --space-6: var(--space-32);
+  --space-7: 48px;
   --line: 1px;
   --line-strong: 2px;
-  --control-height: 3.25rem;
-  --check-size: 1.5rem; /* 24px: the smallest target WCAG 2.2 allows */
+  --text-xs: var(--text-caption);
+  --text-sm: var(--text-caption);
+  --tracking-label: var(--tracking-normal);
+  --weight-strong: var(--weight-semibold);
+}
 
-  /* Motion */
-  --duration-fast: 150ms;
-  --duration-enter: 600ms;
-  --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
+/* tablet layout: 810 - 1439 */
+@media (max-width: 1439.98px) {
+  :root {
+    --text-hero: 96px;
+    --text-h2: 40px;
+    --text-h3: 38px;
+    --section-pad-y: 80px;
+    --panel-height: 50vh;
+    --footer-pad-top: 80px;
+    --footer-headline-max: none;
+  }
+}
+
+/* the 72px h1 and 20px body hold down to 1200 */
+@media (max-width: 1199.98px) {
+  :root {
+    --text-h1: 51px;
+    --text-body: 18px;
+  }
+}
+
+/* phone: < 810 */
+@media (max-width: 809.98px) {
+  :root {
+    --text-hero: 80px;
+    --text-h1: 40px;
+    --text-h2: 36px;
+    --text-h3: 28px;
+    --text-body: 16px;
+    --section-pad-y: 80px;
+    --header-pad-x: 16px;
+    --gutter-footer: 20px;
+    --footer-pad-top: 120px;
+    --panel-height: 320px;
+    --hero-image-height: 40vh;
+    --col-content-start: 0%; /* rows stack; gap 40px between label and content */
+    --col-half-start: 0%;
+    --col-grid-width: 100%;
+    --title-block-height: 280px;
+    --flat-panel-min-height: 320px;
+    --radius-card: var(--radius-card-phone);
+    --card-pad: 20px;
+    --utility-panel-pad-x: 12px;
+  }
 }
 
 /* ---------------------------------------------------------------------------
@@ -138,19 +340,22 @@
 html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 body {
   margin: 0;
   background: var(--color-bg);
   color: var(--color-ink);
-  font-family: var(--font-sans);
-  font-size: var(--text-base);
+  font-family: var(--font-text);
+  /* Inter's display cut at every size, as the reference: the optical size is fixed, not automatic. */
+  font-optical-sizing: none;
+  font-variation-settings: "opsz" var(--font-optical-size);
+  font-size: var(--text-body-sm);
   font-weight: var(--weight-regular);
   line-height: var(--leading-body);
-  font-optical-sizing: auto;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
+  letter-spacing: var(--tracking-normal);
   overflow-wrap: break-word;
 }
 
@@ -158,67 +363,106 @@ h1,
 h2,
 h3,
 h4,
+h5,
+h6,
 p,
 dl,
 dd,
 figure,
-fieldset {
+fieldset,
+blockquote {
   margin: 0;
 }
 
-h1,
-h2,
-h3,
-h4 {
-  font-weight: var(--weight-medium);
-  line-height: var(--leading-heading);
-  letter-spacing: var(--tracking-heading);
+/* Bare headings take the role one step below their level in the reference's scale, the
+   way its pages use them: a page title, section titles, item titles, labels. */
+h1 {
+  font-size: var(--text-h1);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-h1);
+  letter-spacing: var(--tracking-tight);
   text-wrap: balance;
 }
 
-h1 {
-  font-size: var(--text-2xl);
-  letter-spacing: var(--tracking-display);
-}
-
 h2 {
-  font-size: var(--text-xl);
+  font-size: var(--text-h4);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-h4);
+  letter-spacing: var(--tracking-normal);
+  text-wrap: balance;
 }
 
 h3 {
-  font-size: var(--text-lg);
+  font-size: var(--text-h5);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-h5);
+  letter-spacing: var(--tracking-tight);
+  text-wrap: balance;
 }
 
-h4 {
-  font-size: var(--text-md);
+h4,
+h5,
+h6 {
+  font-size: var(--text-label);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-label);
+  letter-spacing: var(--tracking-normal);
 }
 
 p {
   text-wrap: pretty;
 }
 
-strong {
-  font-weight: var(--weight-strong);
+strong,
+b {
+  font-weight: var(--weight-semibold);
 }
 
-/* Links are the text colour, so the underline is what marks them. */
-a {
+/* A list with a class is a layout, not a bulleted list. */
+:where(ul, ol)[class] {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Form controls do not inherit the typeface on their own. */
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  letter-spacing: inherit;
   color: inherit;
-  text-decoration-line: underline;
-  text-decoration-thickness: var(--line);
-  text-underline-offset: 0.2em;
-  text-decoration-color: color-mix(in srgb, currentColor 55%, transparent);
+}
+
+svg {
+  flex: none;
+}
+
+/* Links as the reference draws them: the text colour, no underline, grey on hover.
+   The colour changes at once, as measured. */
+a {
+  color: var(--color-link);
+  text-decoration: none;
 }
 
 @media (hover: hover) {
   a:hover {
-    text-decoration-color: currentColor;
+    color: var(--color-link-hover);
   }
 }
 
+/* OURS: a link inside a sentence is underlined, so that it is not marked by colour alone. */
+:where(p, label, dd, td, address, figcaption, .prose) a:where(:not([class])) {
+  text-decoration-line: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.18em;
+}
+
+/* OURS: the reference has no focus styling. */
 :focus-visible {
-  outline: var(--line-strong) solid var(--color-focus);
-  outline-offset: 2px;
+  outline: var(--focus-width) solid var(--color-focus);
+  outline-offset: var(--focus-offset);
 }
 
 /* Elements that only ever receive focus from a script (<main> from the skip link,
@@ -232,13 +476,172 @@ a {
   color: var(--color-bg);
 }
 
+/* Dark areas: the footer, and anything marked .on-dark (or .on-inverse, the spec's name). */
+.site-footer,
+.on-dark,
+.on-inverse {
+  --color-focus: var(--color-focus-on-dark);
+}
+
+:is(.site-footer, .on-dark, .on-inverse) ::selection,
+:is(.site-footer, .on-dark, .on-inverse)::selection {
+  background: var(--color-on-dark);
+  color: var(--color-ink);
+}
+
+.skip-link {
+  position: absolute;
+  top: var(--space-8);
+  left: var(--space-8);
+  z-index: var(--z-skip-link);
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--button-height);
+  padding: 0 var(--button-pad-x);
+  border-radius: var(--radius-pill);
+  background: var(--color-button-bg);
+  color: var(--color-button-ink);
+  font-size: var(--text-button);
+  line-height: var(--leading-button);
+  transform: translateY(calc(-100% - var(--space-16)));
+}
+
+.skip-link:hover {
+  color: var(--color-button-ink);
+}
+
+.skip-link:focus {
+  transform: none;
+  /* A white gap, so the ring shows against the white header too. */
+  box-shadow: 0 0 0 var(--focus-offset) var(--color-bg);
+}
+
 /* ---------------------------------------------------------------------------
-   3. Helpers
+   3. Type roles
+   --------------------------------------------------------------------------- */
+
+.t-hero,
+.t-display {
+  font-size: var(--text-hero);
+  font-weight: var(--weight-bold);
+  line-height: var(--leading-hero);
+  letter-spacing: var(--tracking-tight);
+}
+
+.t-h1 {
+  font-size: var(--text-h1);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-h1);
+  letter-spacing: var(--tracking-tight);
+  text-wrap: balance;
+}
+
+.t-h2 {
+  font-size: var(--text-h2);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-h2);
+  letter-spacing: var(--tracking-tight);
+}
+
+.t-h3 {
+  font-size: var(--text-h3);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-h3);
+  letter-spacing: var(--tracking-tight);
+  text-wrap: balance;
+}
+
+.t-h4 {
+  font-size: var(--text-h4);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-h4);
+  letter-spacing: var(--tracking-normal);
+}
+
+.t-h5 {
+  font-size: var(--text-h5);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-h5);
+  letter-spacing: var(--tracking-tight);
+}
+
+.t-label,
+.label {
+  font-size: var(--text-label);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-label);
+  letter-spacing: var(--tracking-normal);
+}
+
+.t-lead-lg {
+  font-size: var(--text-lead-lg);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-lead);
+  letter-spacing: var(--tracking-normal);
+}
+
+.t-lead {
+  font-size: var(--text-lead);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-lead);
+  letter-spacing: var(--tracking-normal);
+}
+
+.t-lead-sm {
+  font-size: var(--text-lead-sm);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-lead);
+  letter-spacing: var(--tracking-normal);
+}
+
+.t-body {
+  font-size: var(--text-body);
+  font-weight: var(--weight-regular);
+  line-height: var(--leading-body);
+  letter-spacing: var(--tracking-normal);
+}
+
+.t-body-sm {
+  font-size: var(--text-body-sm);
+  font-weight: var(--weight-regular);
+  line-height: var(--leading-body);
+  letter-spacing: var(--tracking-normal);
+}
+
+.t-caption,
+.hint {
+  font-size: var(--text-caption);
+  font-weight: var(--weight-regular);
+  line-height: var(--leading-body);
+  letter-spacing: var(--tracking-normal);
+}
+
+/* IBM Plex Mono: small uppercase labels only. It has no optical-size axis. */
+.t-mono,
+.tag {
+  font-family: var(--font-mono);
+  font-variation-settings: normal;
+  font-size: var(--text-mono);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-mono);
+  letter-spacing: normal;
+  text-transform: uppercase;
+}
+
+.muted,
+.label,
+.hint,
+.tag {
+  color: var(--color-muted);
+}
+
+/* ---------------------------------------------------------------------------
+   4. Helpers
    --------------------------------------------------------------------------- */
 
 .container {
   width: 100%;
-  max-width: calc(var(--width-page) + 2 * var(--gutter));
+  max-width: var(--container-max);
   margin-inline: auto;
   padding-inline: var(--gutter);
 }
@@ -255,275 +658,65 @@ a {
   border: 0;
 }
 
-.skip-link {
-  position: absolute;
-  top: var(--space-3);
-  left: var(--space-3);
-  z-index: 10;
-  padding: var(--space-3) var(--space-4);
-  background: var(--color-ink);
-  color: var(--color-bg);
-  border-radius: var(--radius-control);
-  font-weight: var(--weight-medium);
-  text-decoration: none;
-  transform: translateY(-200%);
-}
-
-.skip-link:focus {
-  transform: none;
-}
-
-/* The brackets echo the logo. They are decoration, so they are kept out of the
-   accessible name where the browser supports alternative text for generated content. */
-.label {
-  font-size: var(--text-sm);
-  font-weight: var(--weight-regular);
-  line-height: var(--leading-snug);
-  letter-spacing: var(--tracking-label);
-  color: var(--color-muted);
-}
-
-.label::before {
-  content: "[\00a0";
-  content: "[\00a0" / "";
-}
-
-.label::after {
-  content: "\00a0]";
-  content: "\00a0]" / "";
-}
-
 .tag {
   display: inline-block;
-  padding: 0.0625rem 0.4375rem;
-  border: var(--line) solid var(--color-line-strong);
-  border-radius: var(--radius-pill);
-  font-size: var(--text-xs);
-  font-weight: var(--weight-regular);
-  line-height: var(--leading-snug);
-  letter-spacing: var(--tracking-label);
-  color: var(--color-muted);
+  white-space: nowrap;
 }
 
-.hint {
-  font-size: var(--text-sm);
-  color: var(--color-muted);
+.divider {
+  display: block;
+  height: var(--divider-height);
+  margin: 0;
+  border: 0;
+  background: var(--color-line);
 }
 
 .actions {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-3);
+  gap: var(--space-12);
+}
+
+/* Kept in the page for bots, moved out of sight and out of reach for people. */
+.trap {
+  position: absolute;
+  left: -100vw;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
+.table-scroll {
+  overflow-x: auto;
 }
 
 /* ---------------------------------------------------------------------------
-   4. Site frame
+   5. Buttons (Button and ButtonLink in elements.tsx, PillLink and TextLink in blocks.tsx)
    --------------------------------------------------------------------------- */
 
-/* The footer sits at the bottom of the window even on a short page. */
-.page,
-.page-shell {
-  display: flex;
-  flex-direction: column;
-  min-height: 100vh;
-  min-height: 100dvh;
-}
-
-.page > main,
-.page-shell > main {
-  flex: 1 0 auto;
-}
-
-.site-header-inner {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0 var(--space-5);
-  padding-block: var(--space-3);
-}
-
-.site-logo-link {
+/* The reference's pill: 48px tall, 32px at the sides, black, a 16px label. Its whole
+   hover state is the label rolling (styles/motion.css); nothing else changes. */
+.button,
+.pill {
   display: inline-flex;
   align-items: center;
-  min-height: 2.75rem;
-  border-radius: var(--radius-small);
-}
-
-.site-logo {
-  display: block;
-  width: auto;
-  height: 1.5rem;
-}
-
-/* Used in the header and the footer. */
-.channels,
-.footer-links {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0 var(--space-5);
+  justify-content: center;
+  max-width: 100%;
+  min-height: var(--button-height);
   margin: 0;
-  padding: 0;
-  list-style: none;
-  font-size: var(--text-sm);
-}
-
-/* Tall enough to tap, and never narrower than the minimum target (the "X" link is one letter). */
-.channels a,
-.footer-links a,
-.channel-pending {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-width: 1.5rem;
-  min-height: 2.75rem;
-}
-
-.channels a,
-.footer-links a {
-  justify-content: center;
-  font-weight: var(--weight-medium);
-  text-decoration-color: transparent;
-}
-
-@media (hover: hover) {
-  .channels a:hover,
-  .footer-links a:hover {
-    text-decoration-color: currentColor;
-  }
-}
-
-.channel-pending {
-  color: var(--color-muted);
-}
-
-/* Keeps the logo and all three channels on one line on a phone. */
-@media (max-width: 26rem) {
-  .channels,
-  .footer-links {
-    column-gap: var(--space-3);
-    font-size: 0.8125rem;
-  }
-
-  .channels a,
-  .footer-links a,
-  .channel-pending {
-    gap: var(--space-1);
-  }
-
-  .site-header-inner {
-    column-gap: var(--space-3);
-  }
-
-  .site-logo {
-    height: 1.375rem;
-  }
-}
-
-.site-footer {
-  margin-top: var(--section-gap);
-  padding-top: var(--space-5);
-  border-top: var(--line) solid var(--color-line);
-}
-
-.site-footer-nav {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 0 var(--space-6);
-}
-
-.site-footer-note {
-  margin-top: var(--space-3);
-  font-size: var(--text-sm);
-  color: var(--color-muted);
-}
-
-.wordmark {
-  margin-top: var(--space-7);
-  padding-bottom: var(--space-5);
-  color: var(--color-wordmark);
-}
-
-.wordmark-logo {
-  display: block;
-  width: 100%;
-  height: auto;
-}
-
-/* ---------------------------------------------------------------------------
-   5. Primitives (src/components/primitives.tsx)
-   --------------------------------------------------------------------------- */
-
-/* PageShell: the main column of a secondary page. */
-.page-main {
-  width: 100%;
-  max-width: calc(var(--width-narrow) + 2 * var(--gutter));
-  margin-inline: auto;
-  padding: var(--space-7) var(--gutter) 0;
-}
-
-.page-shell[data-width="wide"] > .page-main {
-  max-width: calc(var(--width-wide) + 2 * var(--gutter));
-}
-
-.page-main > * + * {
-  margin-top: var(--space-5);
-}
-
-/* Card */
-.card {
-  padding: var(--card-padding);
-  background: var(--color-surface);
-  border-radius: var(--radius-card);
-}
-
-.card > * + * {
-  margin-top: var(--space-4);
-}
-
-/* A little more air above the row that holds the card's buttons, and above a
-   heading that starts a new part of the card. */
-.card > .actions,
-.card > :where(p, div):has(> .button) {
-  margin-top: var(--space-5);
-}
-
-.card > * + :where(h2, h3) {
-  margin-top: var(--space-6);
-}
-
-.card :where(h1, h2) {
-  font-size: var(--text-xl);
-  letter-spacing: var(--tracking-heading);
-}
-
-.card :where(h3) {
-  font-size: var(--text-md);
-}
-
-.card :where(.label) + :where(h1, h2) {
-  margin-top: var(--space-3);
-}
-
-/* Button and ButtonLink */
-.button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: var(--control-height);
-  padding: var(--space-2) var(--space-5);
-  border: var(--line) solid transparent;
-  border-radius: var(--radius-control);
-  background: transparent;
-  color: var(--color-ink);
-  font: inherit;
-  font-weight: var(--weight-medium);
-  line-height: var(--leading-snug);
+  padding: var(--button-pad-y) var(--button-pad-x);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--color-button-bg);
+  color: var(--color-button-ink);
+  font-size: var(--text-button);
+  font-weight: var(--weight-regular);
+  line-height: var(--leading-button);
+  letter-spacing: var(--tracking-normal);
   text-align: center;
   text-decoration: none;
   cursor: pointer;
+  overflow: clip;
   appearance: none;
   -webkit-tap-highlight-color: transparent;
 }
@@ -533,220 +726,176 @@ a {
   width: 100%;
 }
 
-.button[data-variant="primary"] {
-  background: var(--color-ink);
-  border-color: var(--color-ink);
-  color: var(--color-bg);
+/* The label never changes colour on hover, whatever the link rule above says. */
+:is(.button, .pill):hover {
+  color: var(--color-button-ink);
 }
 
-.button[data-variant="secondary"] {
-  border-color: var(--color-ink);
+/* Pressed, and hovered where the label does not roll: one step lighter. */
+:is(.button, .pill):active:not(:disabled, [aria-disabled="true"]) {
+  background: var(--color-muted);
+}
+
+@media (prefers-reduced-motion: reduce) and (hover: hover) {
+  :is(.button, .pill):hover:not(:disabled, [aria-disabled="true"]) {
+    background: var(--color-muted);
+  }
+}
+
+/* OURS: the variants the reference does not have. */
+.button[data-variant="secondary"],
+.pill[data-variant="secondary"] {
+  background: transparent;
+  color: var(--color-ink);
+  box-shadow: inset 0 0 0 1px var(--color-ink);
 }
 
 .button[data-variant="quiet"] {
-  padding-inline: var(--space-3);
+  min-height: var(--button-height);
+  padding-inline: var(--space-12);
+  background: transparent;
+  color: var(--color-ink);
   text-decoration-line: underline;
-  text-decoration-color: color-mix(in srgb, currentColor 55%, transparent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.18em;
 }
 
 .button[data-variant="danger"] {
-  border-color: var(--color-error);
+  background: transparent;
+  color: var(--color-error);
+  box-shadow: inset 0 0 0 1px var(--color-error);
+}
+
+.pill[data-variant="on-dark"] {
+  --color-focus: var(--color-focus-on-dark);
+  background: var(--color-on-dark);
+  color: var(--color-ink);
+}
+
+:is(.button, .pill)[data-variant="secondary"]:hover,
+.button[data-variant="quiet"]:hover,
+.pill[data-variant="on-dark"]:hover {
+  color: var(--color-ink);
+}
+
+.button[data-variant="danger"]:hover {
   color: var(--color-error);
 }
 
+:is(.button, .pill)[data-variant="secondary"]:active:not(:disabled, [aria-disabled="true"]),
+.button[data-variant="quiet"]:active:not(:disabled, [aria-disabled="true"]) {
+  background: var(--color-surface-strong);
+}
+
+.button[data-variant="danger"]:active:not(:disabled, [aria-disabled="true"]) {
+  background: var(--color-error);
+  color: var(--color-bg);
+}
+
+.pill[data-variant="on-dark"]:active {
+  background: var(--color-surface-strong);
+}
+
 @media (hover: hover) {
-  .button[data-variant="primary"]:hover:not(:disabled, [aria-disabled="true"]) {
-    background: var(--color-ink-soft);
-    border-color: var(--color-ink-soft);
-  }
-
-  .button[data-variant="secondary"]:hover:not(:disabled, [aria-disabled="true"]) {
-    background: var(--color-ink);
-    color: var(--color-bg);
-  }
-
-  .button[data-variant="quiet"]:hover:not(:disabled, [aria-disabled="true"]) {
-    text-decoration-color: currentColor;
-  }
-
   .button[data-variant="danger"]:hover:not(:disabled, [aria-disabled="true"]) {
     background: var(--color-error);
     color: var(--color-bg);
   }
+
+  .button[data-variant="quiet"]:hover:not(:disabled, [aria-disabled="true"]) {
+    color: var(--color-muted);
+  }
 }
 
+@media (prefers-reduced-motion: reduce) and (hover: hover) {
+  :is(.button, .pill)[data-variant="secondary"]:hover:not(:disabled, [aria-disabled="true"]) {
+    background: var(--color-surface-strong);
+  }
+
+  .button[data-variant="quiet"]:hover:not(:disabled, [aria-disabled="true"]) {
+    background: transparent;
+  }
+
+  .pill[data-variant="on-dark"]:hover {
+    background: var(--color-surface-strong);
+  }
+}
+
+/* Disabled and busy: grey, still readable (white on the grey is 8.0:1). */
 .button:disabled,
 .button[aria-disabled="true"] {
-  opacity: 0.6;
+  background: var(--color-muted);
+  color: var(--color-button-ink);
   cursor: not-allowed;
 }
 
-/* Notice */
-.notice {
-  padding: var(--space-3) var(--space-4);
-  border: var(--line) solid var(--color-line-strong);
-  border-radius: var(--radius-control);
-  background: var(--color-bg);
-  font-size: var(--text-body-sm);
-}
-
-.notice[data-tone="success"] {
-  border-color: currentColor;
-  background: var(--color-success-surface);
-  color: var(--color-success);
-}
-
-.notice[data-tone="error"] {
-  border-color: currentColor;
-  background: var(--color-error-surface);
-  color: var(--color-error);
-}
-
-/* Fill: an operator detail the owner has not filled in yet. Meant to be impossible to miss. */
-.todo {
-  padding: 0.05em 0.3em;
-  border-radius: var(--radius-small);
-  background: var(--color-attention-surface);
-  color: var(--color-ink);
-  -webkit-box-decoration-break: clone;
-  box-decoration-break: clone;
-}
-
-/* LegalDocument. The <article class="legal"> itself needs no rules of its own. */
-.legal-header {
-  margin-bottom: var(--space-6);
-  padding-bottom: var(--space-6);
-  border-bottom: var(--line) solid var(--color-line);
-}
-
-.legal-updated {
-  margin-top: var(--space-4);
-  font-size: var(--text-sm);
+.button:is([data-variant="secondary"], [data-variant="quiet"], [data-variant="danger"]):is(
+    :disabled,
+    [aria-disabled="true"]
+  ) {
+  background: transparent;
   color: var(--color-muted);
+  box-shadow: inset 0 0 0 1px var(--color-control-line);
 }
 
-/* Long-form text: plain semantic HTML, set for reading. */
-.prose {
-  font-size: 1.0625rem;
-  line-height: var(--leading-prose);
+.button[data-variant="quiet"]:is(:disabled, [aria-disabled="true"]) {
+  box-shadow: none;
 }
 
-.prose > * + *,
-.prose :where(section, div) > * + * {
-  margin-top: var(--space-4);
+.button[aria-busy="true"] {
+  cursor: progress;
 }
 
-.prose :where(h2) {
-  margin-top: var(--space-7);
-  font-size: var(--text-lg);
-  font-weight: var(--weight-strong);
-  line-height: var(--leading-snug);
+/* A bare text link: 16px medium, no underline; the label rolls on hover. */
+.text-link {
+  display: inline-flex;
+  align-items: center;
+  /* Taller than its text, so it is comfortable to hit, without moving its neighbours. */
+  min-height: var(--target-min);
+  padding-block: var(--space-8);
+  margin-block: calc(-1 * var(--space-8));
+  color: var(--color-link);
+  font-size: var(--text-nav);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-footer-link);
+  letter-spacing: var(--tracking-normal);
+  white-space: nowrap;
 }
 
-.prose :where(h3) {
-  margin-top: var(--space-6);
-  font-size: var(--text-md);
-  font-weight: var(--weight-strong);
-  line-height: var(--leading-snug);
-  letter-spacing: -0.01em;
+.text-link:hover {
+  color: var(--color-link);
 }
 
-.prose :where(h2, h3) + * {
-  margin-top: var(--space-3);
+@media (prefers-reduced-motion: reduce) and (hover: hover) {
+  .text-link:hover {
+    color: var(--color-link-hover);
+  }
 }
 
-.prose > :first-child,
-.prose > :where(section):first-child > :first-child {
-  margin-top: 0;
-}
-
-.prose :where(ul, ol) {
-  padding-left: 1.4em;
-}
-
-.prose :where(li) + :where(li),
-.prose :where(li) > :where(ul, ol) {
-  margin-top: var(--space-2);
-}
-
-.prose :where(li)::marker {
-  color: var(--color-muted);
-}
-
-.prose :where(dt) {
-  font-weight: var(--weight-strong);
-}
-
-.prose :where(dd) + :where(dt) {
-  margin-top: var(--space-4);
-}
-
-.prose :where(address) {
-  font-style: normal;
-}
-
-.prose :where(hr) {
-  margin-block: var(--space-6);
-  border: 0;
-  border-top: var(--line) solid var(--color-line);
-}
-
-.prose :where(table) {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: var(--text-body-sm);
-  line-height: var(--leading-body);
-}
-
-.prose :where(caption) {
-  padding-bottom: var(--space-2);
-  text-align: left;
-  font-size: var(--text-sm);
-  color: var(--color-muted);
-}
-
-.prose :where(th, td) {
-  padding: var(--space-3) var(--space-4) var(--space-3) 0;
-  border-bottom: var(--line) solid var(--color-line);
-  text-align: left;
-  vertical-align: top;
-}
-
-.prose :where(th:last-child, td:last-child) {
-  padding-right: 0;
-}
-
-.prose :where(th) {
-  font-weight: var(--weight-strong);
-}
-
-.prose :where(thead th) {
-  border-bottom-color: var(--color-ink);
-  font-size: var(--text-sm);
-}
-
-.table-scroll {
-  overflow-x: auto;
+@media (hover: none) {
+  .text-link:active {
+    color: var(--color-link-hover);
+  }
 }
 
 /* ---------------------------------------------------------------------------
-   6. Forms
+   6. Forms (OURS: the reference has no form fields; these follow its pill)
    --------------------------------------------------------------------------- */
 
 .field {
   display: grid;
-  gap: var(--space-2);
+  gap: var(--space-8);
 }
 
 .field-label,
 .card :where(label, legend) {
   display: block;
-  font-size: var(--text-sm);
+  font-size: var(--text-caption);
   font-weight: var(--weight-medium);
-  line-height: var(--leading-snug);
+  line-height: var(--leading-body);
 }
 
-/* 18px text: comfortable to read back, and above the 16px below which iOS zooms the page. */
+/* 16px text: the reference's control size, and the size below which iOS zooms the page. */
 .input,
 .card
   :where(
@@ -764,20 +913,41 @@ a {
   display: block;
   width: 100%;
   min-height: var(--control-height);
-  padding: var(--space-3) var(--space-4);
-  border: var(--line) solid var(--color-ink);
-  border-radius: var(--radius-control);
+  margin: 0;
+  padding: var(--space-12) var(--control-pad-x);
+  border: 1px solid var(--color-control-line);
+  border-radius: var(--radius-pill);
   background: var(--color-field);
   color: var(--color-ink);
-  font: inherit;
-  font-size: var(--text-md);
-  line-height: var(--leading-snug);
+  font-size: var(--text-body-sm);
+  line-height: 1.375;
   appearance: none;
+}
+
+.card :where(textarea) {
+  border-radius: var(--radius-media);
 }
 
 :is(.input, .card input)::placeholder {
   color: var(--color-muted);
   opacity: 1;
+}
+
+@media (hover: hover) {
+  :is(.input, .card input:not([type="checkbox"], [type="radio"]), .card select, .card textarea):hover {
+    border-color: var(--color-ink);
+  }
+}
+
+:is(.input, .card input:not([type="checkbox"], [type="radio"]), .card select, .card textarea):focus-visible {
+  border-color: var(--color-ink);
+}
+
+:is(.input, .card input:not([type="checkbox"], [type="radio"]), .card select, .card textarea):disabled {
+  border-color: var(--color-control-line);
+  background: var(--color-surface);
+  color: var(--color-muted);
+  cursor: not-allowed;
 }
 
 /* Keeps a browser-filled field on the palette instead of the browser's tint. */
@@ -789,26 +959,28 @@ a {
 /* Invalid fields change shape as well as colour: the border doubles in weight. */
 :is(.input, .card input, .card select, .card textarea)[aria-invalid="true"] {
   border-color: var(--color-error);
-  box-shadow: inset 0 0 0 var(--line) var(--color-error);
+  box-shadow: inset 0 0 0 1px var(--color-error);
 }
 
 .field-error {
-  font-size: var(--text-sm);
+  font-size: var(--text-caption);
   font-weight: var(--weight-medium);
-  line-height: var(--leading-snug);
+  line-height: var(--leading-body);
   color: var(--color-error);
 }
 
 /* Checkboxes and radio buttons, drawn without images. */
 :is(.check, .card) input:is([type="checkbox"], [type="radio"]) {
+  position: relative;
   display: inline-grid;
   place-content: center;
   flex: none;
   width: var(--check-size);
   height: var(--check-size);
   margin: 0;
-  border: var(--line) solid var(--color-ink);
-  border-radius: var(--radius-small);
+  padding: 0;
+  border: 1px solid var(--color-control-line);
+  border-radius: var(--radius-check);
   background: var(--color-field);
   cursor: pointer;
   appearance: none;
@@ -821,24 +993,38 @@ a {
 /* The tick: two sides of a small box, turned 45 degrees. */
 :is(.check, .card) input[type="checkbox"]::before {
   content: "";
-  width: 0.75rem;
-  height: 0.4375rem;
+  width: 10px;
+  height: 6px;
   border: solid var(--color-bg);
-  border-width: 0 0 var(--line-strong) var(--line-strong);
-  transform: translateY(-0.0625rem) rotate(-45deg);
+  border-width: 0 0 2px 2px;
+  transform: translateY(-1px) rotate(-45deg);
   opacity: 0;
 }
 
 :is(.check, .card) input[type="radio"]::before {
   content: "";
-  width: 0.5rem;
-  height: 0.5rem;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
   background: var(--color-bg);
   opacity: 0;
 }
 
+/* The box is 20px; the area that takes a tap is 32px. */
+:is(.check, .card) input:is([type="checkbox"], [type="radio"])::after {
+  content: "";
+  position: absolute;
+  inset: -7px;
+}
+
+@media (hover: hover) {
+  :is(.check, .card) input:is([type="checkbox"], [type="radio"]):hover {
+    border-color: var(--color-ink);
+  }
+}
+
 :is(.check, .card) input:is([type="checkbox"], [type="radio"]):checked {
+  border-color: var(--color-ink);
   background: var(--color-ink);
 }
 
@@ -848,13 +1034,13 @@ a {
 
 :is(.check, .card) input:is([type="checkbox"], [type="radio"])[aria-invalid="true"] {
   border-color: var(--color-error);
-  box-shadow: 0 0 0 var(--line) var(--color-error);
+  box-shadow: 0 0 0 1px var(--color-error);
 }
 
 .check {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
-  gap: var(--space-1) var(--space-3);
+  gap: var(--space-1) var(--space-12);
   align-items: start;
 }
 
@@ -866,7 +1052,7 @@ a {
 /* The line height matches the box, so the first line of the label sits level with it. */
 .check > :where(label),
 .card :where(label):has(> input:is([type="checkbox"], [type="radio"])) {
-  font-size: var(--text-body-sm);
+  font-size: var(--text-caption);
   font-weight: var(--weight-regular);
   line-height: var(--check-size);
   cursor: pointer;
@@ -876,7 +1062,7 @@ a {
    label text (links included) wraps as ordinary text beside it. */
 .card :where(label):has(> input:is([type="checkbox"], [type="radio"])) {
   position: relative;
-  padding-left: calc(var(--check-size) + var(--space-3));
+  padding-left: calc(var(--check-size) + var(--space-12));
 }
 
 .card :where(label) > input:is([type="checkbox"], [type="radio"]) {
@@ -892,19 +1078,19 @@ a {
 }
 
 .card :where(legend) {
-  margin-bottom: var(--space-3);
+  margin-bottom: var(--space-12);
   padding: 0;
 }
 
 /* Plain forms inside a card get the card's rhythm. Hidden inputs take up no
    room, so only an element with a visible one before it is pushed down. */
 .card :where(form, fieldset) > :where(:not([type="hidden"])) ~ * {
-  margin-top: var(--space-4);
+  margin-top: var(--card-gap);
 }
 
 /* A label hugs the control it names; a legend already keeps its own distance. */
 .card :where(form, fieldset) > :where(label) + :where(input, select, textarea) {
-  margin-top: var(--space-2);
+  margin-top: var(--space-8);
 }
 
 .card :where(fieldset) > :where(legend) + * {
@@ -912,11 +1098,11 @@ a {
 }
 
 .card :where(form, fieldset) > * + :where(.field-error, .hint) {
-  margin-top: var(--space-2);
+  margin-top: var(--space-8);
 }
 
 .card :where(fieldset) > :where(label, .check) + :where(label, .check) {
-  margin-top: var(--space-3);
+  margin-top: var(--space-12);
 }
 
 /* Windows high-contrast mode replaces backgrounds, which would erase the drawn tick. */
@@ -929,83 +1115,26 @@ a {
     content: none;
   }
 
-  .card {
-    border: var(--line) solid CanvasText;
+  .card,
+  .button,
+  .pill {
+    border: 1px solid CanvasText;
   }
 }
 
-/* ---------------------------------------------------------------------------
-   7. Home page
-   --------------------------------------------------------------------------- */
-
-.intro {
+/* The parts of the sign-up form, at their plainest. styles/home.css lays out the card. */
+:where(.signup-form, .signup-result) {
   display: grid;
-  justify-items: center;
-  gap: var(--space-5);
-  padding-block: clamp(var(--space-6), min(6vw, 5.5vh), var(--space-7));
-  text-align: center;
+  gap: var(--space-20);
 }
 
-.display {
-  font-size: var(--text-display);
-  line-height: var(--leading-display);
-  letter-spacing: var(--tracking-display);
-}
-
-.lede {
-  max-width: var(--width-text);
-  font-size: var(--text-md);
-  color: var(--color-muted);
-  text-wrap: balance;
-}
-
-/* The sign-up card */
-.signup {
-  max-width: var(--width-card);
-  margin-inline: auto;
-}
-
-.signup-form,
-.signup-result {
-  display: grid;
-  gap: var(--space-5);
-}
-
-.signup-form > *,
-.signup-result > * {
+:where(.signup-form, .signup-result) > :where(*) {
   margin: 0;
 }
 
-.signup-statement {
-  font-size: var(--text-body-sm);
-}
-
-.signup-choices,
-.signup-submit {
+:where(.signup-choices, .signup-submit, .signup-result-body) {
   display: grid;
-  gap: var(--space-3);
-}
-
-.signup-submit > .hint {
-  text-align: center;
-}
-
-/* Kept in the page for bots, moved out of sight and out of reach for people. */
-.trap {
-  position: absolute;
-  left: -100vw;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-}
-
-.signup-result {
-  justify-items: start;
-}
-
-.signup-result-body {
-  display: grid;
-  gap: var(--space-3);
+  gap: var(--space-12);
 }
 
 /* A long address must wrap instead of pushing the card wider than the screen. */
@@ -1013,89 +1142,1086 @@ a {
   overflow-wrap: anywhere;
 }
 
-/* Facts */
-.facts {
-  margin-top: var(--section-gap);
+/* ---------------------------------------------------------------------------
+   7. Primitives (src/components/primitives.tsx, src/components/elements.tsx)
+   --------------------------------------------------------------------------- */
+
+/* The page frame. The header lies over the top of the page (styles/chrome.css), so
+   the distances below are measured from the very top, as on the reference. The
+   footer sits at the bottom of the window even on a short page. */
+.page,
+.page-shell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
+  /* Nothing may make the page scroll sideways: a panel that scales, a word too long. */
+  overflow-x: clip;
 }
 
-.fact-list {
+.page > main,
+.page-shell > main {
+  flex: 1 0 auto;
+  width: 100%;
+}
+
+/* Card: a white card. On a utility page it sits in the flat panel; the sign-up card
+   (styles/home.css) puts it on the photograph. */
+.card {
+  padding: var(--card-pad);
+  border-radius: var(--radius-card);
+  background: var(--color-bg);
+}
+
+.card > * + * {
+  margin-top: var(--card-gap);
+}
+
+/* A little more air above the row that holds the card's buttons, and above a
+   heading that starts a new part of the card. */
+.card > .actions,
+.card > :where(p, div):has(> .button) {
+  margin-top: var(--space-24);
+}
+
+.card > * + :where(h2, h3) {
+  margin-top: var(--space-32);
+}
+
+.card :where(h1, h2) {
+  font-size: var(--text-h4);
+  line-height: var(--leading-h4);
+  letter-spacing: var(--tracking-normal);
+}
+
+.card :where(h3) {
+  font-size: var(--text-lead-sm);
+  line-height: var(--leading-lead);
+  letter-spacing: var(--tracking-normal);
+}
+
+.card :where(.label) + :where(h1, h2) {
+  margin-top: var(--space-12);
+}
+
+/* PageShell width="narrow": a utility page, after the reference's simple pages. The
+   title starts 200px from the top; 40px under it comes a flat rounded panel shaped like
+   the sign-up panel (16px from the edges, 40px corners) with the white card centred in it.
+
+   The title is the <h1> that opens the first card. It is lifted out of the card and
+   pinned by its bottom edge, so a long title grows upwards into the space above it
+   and never onto the panel. */
+.page-shell[data-width="narrow"] > .page-main {
+  --utility-top: calc(var(--title-pad-top) + var(--text-h1) + var(--space-40));
+
+  position: relative;
+  isolation: isolate;
   display: grid;
-  gap: var(--space-6);
+  align-content: center;
+  justify-items: center;
+  gap: var(--panel-gap);
+  max-width: var(--container-max);
+  min-height: calc(var(--utility-top) + var(--utility-panel-min-height));
+  margin-inline: auto;
+  margin-bottom: var(--section-pad-y);
+  padding: calc(var(--utility-top) + var(--utility-panel-pad-y))
+    calc(var(--gutter-panel) + var(--utility-panel-pad-x)) var(--utility-panel-pad-y);
 }
 
-@media (min-width: 40rem) {
-  .fact-list {
+.page-shell[data-width="narrow"] > .page-main::before {
+  content: "";
+  position: absolute;
+  inset: var(--utility-top) var(--gutter-panel) 0;
+  z-index: -1;
+  border-radius: var(--radius-panel);
+  background: var(--color-surface);
+}
+
+.page-shell[data-width="narrow"] > .page-main > * {
+  width: min(var(--card-width), 100%);
+}
+
+.page-shell[data-width="narrow"] .card > h1 {
+  position: absolute;
+  right: var(--gutter);
+  bottom: calc(100% - var(--title-pad-top) - var(--text-h1));
+  left: var(--gutter);
+  margin: 0;
+  font-size: var(--text-h1);
+  line-height: var(--leading-h1);
+  letter-spacing: var(--tracking-tight);
+}
+
+.page-shell[data-width="narrow"] .card > h1 + * {
+  margin-top: 0;
+}
+
+/* The sentence that says what happened, one size up; the rest is detail. */
+.page-shell[data-width="narrow"] .card > h1 + p:not([class]) {
+  font-size: var(--text-lead-sm);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-lead);
+}
+
+.page-shell[data-width="narrow"] .card :where(h2) {
+  font-size: var(--text-h5);
+  line-height: var(--leading-h5);
+  letter-spacing: var(--tracking-tight);
+}
+
+/* PageShell width="wide": a long document (LegalDocument below). */
+.page-shell[data-width="wide"] > .page-main {
+  max-width: var(--container-max);
+  margin-inline: auto;
+  padding: var(--title-pad-top) var(--gutter) var(--section-pad-y);
+}
+
+/* Notice */
+.notice {
+  padding: var(--space-12) var(--space-16);
+  border-radius: var(--radius-notice);
+  background: var(--color-surface);
+  box-shadow: inset 0 0 0 1px var(--color-line);
+  color: var(--color-ink);
+  font-size: var(--text-caption);
+  line-height: var(--leading-body);
+}
+
+.notice[data-tone="success"] {
+  background: var(--color-success-surface);
+  box-shadow: inset 0 0 0 1px currentColor;
+  color: var(--color-success);
+}
+
+.notice[data-tone="error"] {
+  background: var(--color-error-surface);
+  box-shadow: inset 0 0 0 1px currentColor;
+  color: var(--color-error);
+}
+
+.notice a {
+  color: inherit;
+}
+
+/* Fill: an operator detail the owner has not filled in yet. Meant to be impossible to miss. */
+.todo {
+  padding: 0.05em 0.3em;
+  border-radius: 0.3em;
+  background: var(--color-attention-surface);
+  color: var(--color-ink);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+/* LegalDocument: the title at 200px, a muted line under it, then the text. */
+.legal-updated {
+  margin-top: var(--space-32);
+  font-size: var(--text-label);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-label);
+  color: var(--color-muted);
+}
+
+.legal > .prose {
+  margin-top: var(--section-pad-y);
+}
+
+/* ---------------------------------------------------------------------------
+   8. Long-form text: plain semantic HTML, set for reading at the reference's
+      body measure (640px) and body size.
+   --------------------------------------------------------------------------- */
+
+.prose {
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
+}
+
+.prose > *,
+.prose > :where(section) > * {
+  max-width: var(--measure-body);
+}
+
+.prose > * + *,
+.prose :where(section, div) > * + * {
+  margin-top: var(--space-20);
+}
+
+/* Each part of the document starts under a hairline, with 80px of space on either
+   side of it (40px on a phone). */
+.prose > :where(section):not(:first-child),
+.prose > :where(h2):not(:first-child) {
+  margin-top: var(--prose-section-gap, var(--space-80));
+  padding-top: var(--prose-section-gap, var(--space-80));
+  border-top: var(--line-hairline);
+}
+
+@media (max-width: 809.98px) {
+  .prose {
+    --prose-section-gap: var(--space-40);
+  }
+}
+
+.prose :where(h2) {
+  font-size: var(--text-h4);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-h4);
+  letter-spacing: var(--tracking-normal);
+  scroll-margin-top: var(--space-20);
+}
+
+.prose :where(h3) {
+  margin-top: var(--space-40);
+  font-size: var(--text-h5);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-h5);
+  letter-spacing: var(--tracking-tight);
+  scroll-margin-top: var(--space-20);
+}
+
+.prose :where(h4) {
+  margin-top: var(--space-32);
+}
+
+.prose > :first-child,
+.prose > :where(section):first-child > :first-child {
+  margin-top: 0;
+}
+
+.prose :where(ul, ol) {
+  margin-block: 0;
+  padding-left: 1.2em;
+}
+
+.prose * + :where(ul, ol) {
+  margin-top: var(--space-20);
+}
+
+.prose :where(li) + :where(li),
+.prose :where(li) > :where(ul, ol) {
+  margin-top: var(--space-10);
+}
+
+.prose :where(li)::marker {
+  color: var(--color-muted);
+}
+
+.prose :where(dt) {
+  font-weight: var(--weight-semibold);
+}
+
+.prose :where(dd) + :where(dt) {
+  margin-top: var(--space-20);
+}
+
+.prose :where(address) {
+  font-style: normal;
+}
+
+.prose :where(hr) {
+  height: 0;
+  margin-block: var(--space-40);
+  border: 0;
+  border-top: var(--line-hairline);
+}
+
+@media (hover: hover) {
+  .prose a:hover {
+    color: var(--color-link-hover);
+  }
+}
+
+/* Tables are set one size down, in the pattern of the reference's detail rows:
+   a hairline over each row. */
+.prose :where(table) {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-body-sm);
+  line-height: var(--leading-body);
+}
+
+.prose :where(caption) {
+  padding-bottom: var(--space-12);
+  text-align: left;
+  font-size: var(--text-caption);
+  color: var(--color-muted);
+}
+
+.prose :where(th, td) {
+  padding: var(--space-16) var(--space-16) var(--space-16) 0;
+  border-top: var(--line-hairline);
+  text-align: left;
+  vertical-align: top;
+}
+
+.prose :where(th:last-child, td:last-child) {
+  padding-right: 0;
+}
+
+.prose :where(th) {
+  font-weight: var(--weight-semibold);
+}
+
+.prose :where(thead th) {
+  border-top: 0;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-medium);
+  color: var(--color-muted);
+}
+
+/* The contents list of a legal document: small labels, 8px apart. */
+.legal .prose > :where(nav) :where(h2) {
+  font-size: var(--text-label);
+  line-height: var(--leading-label);
+  color: var(--color-muted);
+}
+
+.legal .prose > nav :is(ol, ul) {
+  columns: auto;
+  margin-top: var(--space-20);
+  padding-left: 0;
+  list-style: none;
+  font-size: var(--text-label);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-label);
+}
+
+.legal .prose > nav li + li {
+  margin-top: var(--space-8);
+}
+
+.legal .prose > nav a {
+  display: inline-block;
+  text-decoration: none;
+}
+
+/* From the tablet up the document takes the reference's label | content frame: the
+   text in a column that starts at 30%, the contents list on the left, staying in view. */
+@media (min-width: 810px) {
+  .legal > .prose {
+    display: grid;
+    grid-template-columns: var(--col-content-start) minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .legal > .prose > * {
+    grid-column: 2;
+    min-width: 0;
+  }
+
+  /* The list spans every row, so it can stay pinned for the whole length of the text.
+     (Rows that hold nothing have no height.) */
+  .legal > .prose > nav {
+    position: sticky;
+    top: var(--space-20);
+    grid-column: 1;
+    grid-row: 1 / span 200;
+    max-width: var(--measure-label);
+    max-height: calc(100vh - 2 * var(--space-20));
+    margin-top: 0;
+    padding-right: var(--space-20);
+    overflow-y: auto;
+  }
+
+  /* The element after the list is the first one in the text column. */
+  .legal > .prose > nav + * {
+    margin-top: var(--space-20);
+  }
+
+  .legal > .prose > nav:first-child + * {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   9. Blocks (src/components/blocks.tsx)
+   --------------------------------------------------------------------------- */
+
+/* Rhythm: the sections of a page are 120px apart (80px below 1440). A block that is
+   used inside another block (in the content column of a split, in a card) loses the
+   margin there. */
+:where(.split, .statement, .flat-panels, .section-title-row, .closing-cta, .questions, .list-rows, .details, .lead, .body-text, .divider) {
+  margin-top: var(--section-pad-y);
+}
+
+/* What sits right under the main element of a page keeps to the page gutters. */
+:where(main, main > div:only-child) > :where(.questions, .list-rows, .details, .lead, .body-text, .divider) {
+  width: auto;
+  margin-inline: max(var(--gutter), calc((100% - var(--container-max)) / 2 + var(--gutter)));
+}
+
+/* The last section keeps its distance from the footer. */
+:where(main, main > div:only-child) > :where(.split, .statement, .flat-panels, .section-title-row, .info-row, .questions, .list-rows, .details, .lead, .body-text):last-child {
+  margin-bottom: var(--section-pad-y);
+}
+
+/* PageTitle: the title starts 200px from the top (the reference's title pages), with
+   40px under it. */
+.page-title {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-16) var(--space-40);
+  width: 100%;
+  max-width: var(--container-max);
+  margin-inline: auto;
+  padding: var(--title-pad-top) var(--gutter) var(--space-40);
+}
+
+/* Above the sign-up panel it becomes the reference's title block: a block of fixed
+   height with the title at its foot. Ours is shorter, so the whole panel fits on the
+   first screen under it. */
+.page-title[data-compact="true"],
+.page-title:has(+ .signup-panel),
+.page-title:has(+ * > .signup-panel:first-child) {
+  min-height: var(--title-block-height);
+  padding-top: calc(var(--header-height) + var(--space-20));
+}
+
+.page-title-text {
+  min-width: 0;
+  font-size: var(--text-h1);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-h1);
+  letter-spacing: var(--tracking-tight);
+}
+
+.page-title[data-size="hero"] > .page-title-text {
+  /* The 22vw cap only bites below 364px: it keeps a long word on a narrow phone. */
+  font-size: min(var(--text-hero), 22vw);
+  font-weight: var(--weight-bold);
+  line-height: var(--leading-hero);
+}
+
+.page-title-note {
+  flex: none;
+  font-size: var(--text-caption);
+  line-height: var(--leading-body);
+  white-space: nowrap;
+}
+
+/* The space under a title: 120px to the first section, 40px to a panel. */
+.page-title + :where(.split, .statement, .section-title-row, .questions, .list-rows, .details, .lead, .body-text, .divider) {
+  margin-top: var(--space-80);
+}
+
+.page-title + :where(.flat-panels, .closing-cta) {
+  margin-top: 0;
+}
+
+/* HeroStatement: a large sentence, 240px from the top, in 80% of the width. */
+.hero-statement {
+  width: 100%;
+  max-width: var(--container-max);
+  margin-inline: auto;
+  padding: var(--hero-pad-top) var(--gutter) 0;
+}
+
+.hero-statement-text {
+  max-width: var(--measure-statement);
+  font-size: var(--text-h3);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-h3);
+  letter-spacing: var(--tracking-tight);
+  text-wrap: balance;
+}
+
+/* InfoRow: equal columns across the width, 80px under the statement. */
+.info-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-40) var(--space-20);
+  width: 100%;
+  max-width: var(--container-max);
+  margin-top: var(--space-80);
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+
+.info-row[data-columns="1"] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.info-row[data-columns="2"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.info-row[data-columns="4"] {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.info-row-label {
+  font-size: var(--text-label);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-label);
+  letter-spacing: var(--tracking-normal);
+}
+
+.info-row-lines {
+  display: grid;
+  gap: var(--space-8);
+  margin-top: var(--space-20);
+  font-size: var(--text-body-sm);
+  line-height: var(--leading-body);
+}
+
+/* SplitSection: label on the left, content on the right. The row is space-between and
+   the content has a percentage max-width, so its column starts at a fixed share of the
+   width: 30% (the default), 40% or 50%. */
+.split {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-40);
+  width: 100%;
+  max-width: var(--container-max);
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+
+/* Under the sign-up panel the first section is 80px away, as under the reference's hero image. */
+.signup-panel + .split {
+  margin-top: var(--space-80);
+}
+
+.split-label {
+  flex: none;
+  max-width: var(--measure-label);
+  font-size: var(--text-label);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-label);
+  letter-spacing: var(--tracking-normal);
+  text-wrap: balance;
+}
+
+.split[data-start="40"] > .split-label {
+  font-size: var(--text-lead);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-lead);
+}
+
+.split[data-start="50"] > .split-label {
+  font-size: var(--text-lead-sm);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-lead);
+}
+
+.split-content {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-40);
+  width: 100%;
+  min-width: 0;
+  max-width: calc(100% - var(--col-content-start));
+}
+
+.split[data-start="40"] > .split-content {
+  max-width: var(--col-grid-width);
+}
+
+.split[data-start="50"] > .split-content {
+  max-width: calc(100% - var(--col-half-start));
+}
+
+.split-content > * {
+  margin-top: 0;
+  margin-bottom: 0;
+}
+
+.split-content > :where(.details, .questions, .list-rows, .flat-panels, .body-text) {
+  width: 100%;
+}
+
+/* In the half-width column, text keeps to the reference's short measure. */
+.split[data-start="50"] > .split-content > :where(.lead, .body-text) {
+  max-width: var(--measure-short);
+}
+
+/* The 40% frame needs room for two columns: below 1200px its label goes on top. */
+@media (max-width: 1199.98px) {
+  .split[data-start="40"] {
+    flex-direction: column;
+  }
+
+  .split[data-start="40"] > .split-content {
+    max-width: none;
+  }
+}
+
+/* Lead: the opening paragraph, in 80% of its column. */
+.lead {
+  max-width: var(--measure-lead);
+  font-size: var(--text-lead);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-lead);
+  letter-spacing: var(--tracking-normal);
+}
+
+.lead[data-size="lg"] {
+  font-size: var(--text-lead-lg);
+}
+
+.lead[data-size="sm"] {
+  font-size: var(--text-lead-sm);
+}
+
+/* Body: paragraphs at the reference's reading measure. */
+.body-text {
+  max-width: var(--measure-body);
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
+}
+
+.body-text > * + * {
+  margin-top: var(--space-24);
+}
+
+/* DetailRows: a bracketed heading, then rows 59px tall with a hairline on top, 10px apart. */
+.details {
+  width: 100%;
+  max-width: var(--measure-body);
+}
+
+.details-heading {
+  margin-bottom: var(--space-20);
+  font-size: var(--text-h4);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-h4);
+  letter-spacing: var(--tracking-normal);
+}
+
+.details-rows {
+  display: grid;
+  gap: var(--detail-row-gap);
+  margin: 0;
+}
+
+.details-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-24);
+  min-height: var(--detail-row-height);
+  padding-block: var(--space-12);
+  border-top: var(--line-hairline);
+}
+
+.details-row > dt {
+  flex: none;
+  max-width: 50%;
+  font-size: var(--text-lead-sm);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-lead);
+  color: var(--color-muted);
+}
+
+.details-row > dd {
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
+  text-align: right;
+  text-wrap: balance;
+}
+
+/* ListRows: bare rows of large text, 12px apart. No rules, no bullets. */
+.list-rows {
+  display: grid;
+  gap: var(--space-12);
+}
+
+.list-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-16);
+}
+
+.list-row-title {
+  font-size: var(--text-h2);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-h2);
+  letter-spacing: var(--tracking-tight);
+}
+
+.list-row-meta {
+  font-family: var(--font-mono);
+  font-variation-settings: normal;
+  font-size: var(--text-mono);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-mono);
+  letter-spacing: normal;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--color-muted);
+}
+
+.list-row-text {
+  flex: 0 0 100%;
+  max-width: var(--measure-short);
+  padding-bottom: var(--space-12);
+  font-size: var(--text-body-sm);
+  line-height: var(--leading-body);
+  color: var(--color-muted);
+}
+
+/* Statement: one big sentence across the full width. */
+.statement {
+  width: 100%;
+  max-width: var(--container-max);
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+
+.statement-text {
+  font-size: var(--text-h2);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-h2);
+  letter-spacing: var(--tracking-tight);
+}
+
+.statement[data-size="md"] > .statement-text {
+  font-size: var(--text-h3);
+  line-height: var(--leading-h3);
+}
+
+/* FlatPanels: rounded flat panels side by side, 20px apart, 16px from the edges: the
+   shape of the reference's image panels with the inside of its flat cards. */
+.flat-panels {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--panel-gap);
+  width: 100%;
+  max-width: var(--container-max);
+  margin-inline: auto;
+  padding-inline: var(--gutter-panel);
+}
+
+.flat-panels[data-count="1"] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.split-content > .flat-panels {
+  padding-inline: 0;
+}
+
+@media (min-width: 1200px) {
+  .flat-panels[data-count="3"] {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
-.fact {
-  display: grid;
-  align-content: start;
-  gap: var(--space-3);
-  padding-top: var(--space-4);
-  border-top: var(--line) solid var(--color-line);
+/* Three panels on a tablet: two side by side, the third across. */
+@media (min-width: 810px) and (max-width: 1199.98px) {
+  .flat-panels[data-count="3"] > :last-child {
+    grid-column: 1 / -1;
+  }
 }
 
-.fact > dd {
-  display: grid;
-  gap: var(--space-2);
+.flat-panel {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--space-40);
+  min-height: var(--flat-panel-min-height);
+  padding: var(--flat-panel-pad);
+  border-radius: var(--radius-panel);
+  background: var(--color-surface-strong);
 }
 
-.fact-value {
-  font-size: var(--text-xl);
+.flat-panel:nth-child(even) {
+  background: var(--color-surface);
+}
+
+.flat-panel-figure {
+  font-size: var(--text-h2);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-h2);
+  letter-spacing: var(--tracking-tight);
+}
+
+.flat-panel-body {
+  display: grid;
+  gap: var(--space-12);
+}
+
+.flat-panel-title {
+  font-size: var(--text-lead-lg);
   font-weight: var(--weight-medium);
-  line-height: var(--leading-heading);
-  letter-spacing: var(--tracking-heading);
+  line-height: var(--leading-lead);
+  letter-spacing: var(--tracking-normal);
 }
 
-.fact-note {
-  font-size: var(--text-body-sm);
+.flat-panel-text {
+  max-width: var(--measure-short);
+  font-size: var(--text-caption);
+  line-height: var(--leading-body);
+  color: var(--color-muted);
+  text-wrap: balance;
+}
+
+/* SectionTitleRow: a section title with a text link at the far end of the row. */
+.section-title-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-16) var(--space-40);
+  width: 100%;
+  max-width: var(--container-max);
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+
+.section-title {
+  font-size: var(--text-h4);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-h4);
+  letter-spacing: var(--tracking-normal);
+}
+
+/* What a title row introduces sits 40px under it. */
+.section-title-row + * {
+  margin-top: var(--space-40);
+}
+
+/* Questions: rows that open in place, in the pattern of the detail rows. */
+.questions {
+  display: grid;
+  gap: var(--detail-row-gap);
+  width: 100%;
+  max-width: var(--measure-body);
+}
+
+.question {
+  border-top: var(--line-hairline);
+}
+
+.question-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-24);
+  min-height: var(--detail-row-height);
+  padding-block: var(--space-12);
+  font-size: var(--text-lead-sm);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-lead);
+  list-style: none;
+  cursor: pointer;
+}
+
+.question-summary::-webkit-details-marker {
+  display: none;
+}
+
+/* The plus that becomes a minus: two bars, one of which lies down when the row is open. */
+.question-summary::after {
+  content: "";
+  flex: none;
+  width: 14px;
+  height: 14px;
+  background:
+    linear-gradient(currentColor, currentColor) center / 100% 2px no-repeat,
+    linear-gradient(currentColor, currentColor) center / 2px 100% no-repeat;
+}
+
+.question[open] > .question-summary::after {
+  background-size:
+    100% 2px,
+    2px 0;
+}
+
+.question-summary:focus-visible {
+  border-radius: 4px;
+}
+
+.question-answer {
+  padding: var(--space-8) var(--space-40) var(--space-24) 0;
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
+  color: var(--color-ink-soft);
+}
+
+.question-answer > * + * {
+  margin-top: var(--space-16);
+}
+
+/* ClosingCta: the reference's closing block, as high as the window, with a centred
+   headline (560px measure) and a pill 40px apart. Ours is one of the rounded flat
+   panels, 16px from the edges; ScrubPanel scales its colour into place behind the words
+   as it scrolls up (styles/motion.css). */
+.closing-cta {
+  width: 100%;
+  max-width: var(--container-max);
+  margin-inline: auto;
+  padding: 0 var(--gutter-panel) var(--gutter-panel);
+  overflow: clip;
+}
+
+.closing-cta-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-40);
+  min-height: var(--cta-block-height);
+  min-height: 100svh;
+  padding: var(--space-40) var(--gutter);
+  border-radius: var(--radius-panel);
+  background-color: var(--color-surface);
+  text-align: center;
+}
+
+.closing-cta-title {
+  max-width: var(--measure-cta);
+  font-size: var(--text-h3);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-h3);
+  letter-spacing: var(--tracking-tight);
+  text-wrap: balance;
+}
+
+/* The 404 block (src/app/not-found.tsx): the reference's, 40px from the sides. */
+.not-found {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-32);
+  width: 100%;
+  max-width: var(--container-max);
+  margin-inline: auto;
+  padding: var(--title-pad-top) var(--space-40) var(--space-40);
+}
+
+.not-found-code {
+  font-size: var(--text-hero);
+  font-weight: var(--weight-bold);
+  line-height: var(--leading-hero);
+  letter-spacing: var(--tracking-tight);
+}
+
+.not-found-text {
+  max-width: var(--measure-short);
+  font-size: var(--text-lead-sm);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-lead);
   color: var(--color-muted);
 }
 
+/* Phone: everything stacks. */
+@media (max-width: 809.98px) {
+  .page-title {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: flex-end;
+  }
+
+  .hero-statement-text {
+    max-width: none;
+  }
+
+  .info-row,
+  .info-row[data-columns] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Two short lists stay side by side, as on the reference. */
+  .info-row[data-columns="2"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--space-40);
+  }
+
+  .info-row-lines {
+    margin-top: var(--space-12);
+  }
+
+  .split {
+    flex-direction: column;
+  }
+
+  .split[data-start="50"] {
+    gap: var(--space-20);
+  }
+
+  .split > .split-content,
+  .split[data-start] > .split-content {
+    max-width: none;
+  }
+
+  /* The lead drops to body text, as the reference's does. */
+  .lead:not([data-size]),
+  .lead[data-size="md"] {
+    max-width: none;
+    font-size: var(--text-body);
+    font-weight: var(--weight-regular);
+    line-height: var(--leading-body);
+  }
+
+  .lead[data-size="lg"] {
+    max-width: none;
+    font-size: var(--text-lead);
+  }
+
+  .flat-panels,
+  .flat-panels[data-count] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .flat-panels {
+    gap: var(--space-24);
+  }
+
+  /* The reference lets this row overflow on a phone; ours stacks. */
+  .section-title-row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-20);
+  }
+
+  /* Title pages: 80px from the title to the first section. */
+  .page-title + :where(.split, .statement, .section-title-row, .questions, .list-rows, .details, .lead, .body-text, .divider) {
+    margin-top: var(--space-40);
+  }
+
+  .question-answer {
+    padding-right: 0;
+  }
+
+  .not-found {
+    padding-inline: var(--gutter);
+  }
+}
+
 /* ---------------------------------------------------------------------------
-   8. Motion
+   10. Transitions. Everything that really moves is in styles/motion.css; these are
+       the plain state changes of form controls.
    --------------------------------------------------------------------------- */
 
-@keyframes rise {
-  from {
-    opacity: 0;
-    transform: translateY(0.5rem);
-  }
-}
-
-@keyframes fade {
-  from {
-    opacity: 0;
-  }
-}
-
 @media (prefers-reduced-motion: no-preference) {
-  a,
-  .button,
   .input,
-  .card :where(input, select, textarea) {
+  .card :where(input, select, textarea),
+  .check input {
     transition:
-      color var(--duration-fast),
-      background-color var(--duration-fast),
       border-color var(--duration-fast),
-      text-decoration-color var(--duration-fast);
+      background-color var(--duration-fast);
   }
 
   :is(.check, .card) input:is([type="checkbox"], [type="radio"])::before {
     transition: opacity var(--duration-fast);
   }
 
+  .button,
+  .pill {
+    transition: background-color var(--duration-fast);
+  }
+
   .skip-link {
     transition: transform var(--duration-fast);
   }
 
-  .signup {
-    animation: rise var(--duration-enter) var(--ease-out) both;
-  }
-
-  .signup-result {
-    animation: fade var(--duration-enter) var(--ease-out) both;
+  .question-summary::after {
+    transition: background-size 380ms var(--spring-soft-bezier);
+    transition-timing-function: var(--spring-soft);
   }
 }

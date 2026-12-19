@@ -1,73 +1,110 @@
 import type { Metadata } from "next";
-import { SiteFooter } from "@/components/SiteFooter";
-import { SiteHeader } from "@/components/SiteHeader";
-import { WaitlistCard } from "@/components/WaitlistCard";
-import { home, socials } from "@/content/site";
+import {
+  Body,
+  DetailRows,
+  FlatPanels,
+  Lead,
+  ListRows,
+  PageTitle,
+  PillLink,
+  Questions,
+  SplitSection,
+  Statement,
+} from "@/components/blocks";
+import { RichText, TitledSplit } from "@/components/home/parts";
+import { PageShell } from "@/components/primitives";
+import { SignupPanel } from "@/components/SignupPanel";
+import { home } from "@/content/home";
+import { socials } from "@/content/site";
 
 export const metadata: Metadata = {
   alternates: { canonical: "/" },
 };
 
-type Fact = { term: string; value: string; note: string };
+const names = new Intl.ListFormat("en", { style: "long", type: "conjunction" });
 
 /**
  * Built from the channel list so the page cannot claim a channel is live (or
  * still coming) after src/content/site.ts says otherwise.
  */
-function channelsFact(): Fact {
-  const names = new Intl.ListFormat("en", { style: "long", type: "conjunction" });
+function channelsSummary(): string {
   const live = socials.filter((channel) => channel.url !== null).map((channel) => channel.label);
   const soon = socials.filter((channel) => channel.url === null).map((channel) => channel.label);
-  const are = (labels: string[]) => (labels.length === 1 ? "is" : "are");
-
-  return {
-    term: "Channels",
-    value: live.length > 0 ? `Live on ${names.format(live)}` : "Coming soon",
-    note:
-      soon.length > 0
-        ? `${names.format(soon)} ${are(soon)} coming soon.`
-        : "Follow along while you wait.",
-  };
+  const parts = [
+    live.length > 0 ? `${names.format(live)} now` : null,
+    soon.length > 0 ? `${names.format(soon)} soon` : null,
+  ].filter((part) => part !== null);
+  return parts.length > 0 ? parts.join(", ") : "None yet";
 }
 
+function detailRows() {
+  const rows: { label: string; value: string }[] = [...home.details.rows];
+  const afterNewsletter = rows.findIndex((row) => row.label === "Newsletter") + 1;
+  rows.splice(afterNewsletter || rows.length, 0, { label: "Channels", value: channelsSummary() });
+  return rows;
+}
+
+/**
+ * The home page: the reference's project page, top to bottom, with the sign-up
+ * panel where its big photographs are and type where the rest of them were.
+ */
 export default function Home() {
-  const facts: Fact[] = [...home.facts, channelsFact()];
-
   return (
-    <div className="page">
-      <SiteHeader />
-      {/* tabIndex lets the skip link move keyboard focus here, not just the scroll position. */}
-      <main id="main" tabIndex={-1}>
-        <section className="intro container" aria-labelledby="intro-title">
-          <p className="label">{home.label}</p>
-          <h1 className="display" id="intro-title">
-            {home.headline}
-          </h1>
-          <p className="lede">{home.intro}</p>
-        </section>
+    <PageShell width="full">
+      <div className="home">
+        <PageTitle title={home.title} note={home.note} size="hero" />
 
-        <div className="container">
-          <WaitlistCard />
-        </div>
+        <SignupPanel source="home" />
 
-        <section className="facts container" aria-labelledby="facts-title">
-          <h2 className="visually-hidden" id="facts-title">
-            Where things stand
-          </h2>
-          <dl className="fact-list">
-            {facts.map((fact) => (
-              <div className="fact" key={fact.term}>
-                <dt className="label">{fact.term}</dt>
-                <dd>
-                  <span className="fact-value">{fact.value}</span>
-                  <span className="fact-note">{fact.note}</span>
-                </dd>
-              </div>
+        <SplitSection label={home.overview.label} start="30">
+          <Lead>{home.overview.lead}</Lead>
+          <Body>
+            {home.overview.body.map((paragraph) => (
+              <p key={paragraph}>{paragraph}</p>
             ))}
-          </dl>
-        </section>
-      </main>
-      <SiteFooter />
-    </div>
+          </Body>
+          <DetailRows heading={home.details.heading} rows={detailRows()} />
+        </SplitSection>
+
+        <Statement text={home.statement} />
+
+        <FlatPanels items={[...home.panels]} />
+
+        <TitledSplit id="values" title={home.values.title} intro={home.values.intro}>
+          <ListRows items={home.values.items.map((title) => ({ title }))} />
+          <PillLink href={home.values.link.href}>{home.values.link.label}</PillLink>
+        </TitledSplit>
+
+        <SplitSection label={home.questions.title} start="30" id="questions">
+          <p className="home-questions-intro">{home.questions.intro}</p>
+          <Questions
+            items={home.questions.items.map((item) => ({
+              question: item.question,
+              answer: item.answer.map((paragraph) => (
+                <p key={paragraph}>
+                  <RichText text={paragraph} />
+                </p>
+              )),
+            }))}
+          />
+        </SplitSection>
+
+        <TitledSplit
+          id="channels"
+          title={home.channels.title}
+          link={home.channels.link}
+          intro={home.channels.intro}
+        >
+          <ListRows
+            items={socials.map((channel) => ({
+              title: channel.label,
+              meta: channel.url ? home.channels.live : home.channels.soon,
+              href: channel.url ?? undefined,
+              external: channel.url !== null,
+            }))}
+          />
+        </TitledSplit>
+      </div>
+    </PageShell>
   );
 }

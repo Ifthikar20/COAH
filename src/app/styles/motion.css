@@ -1,0 +1,596 @@
+/*
+ * Motion: every effect of the site, measured on the reference and rebuilt in CSS.
+ * The markup comes from src/components/motion (see the notes at the top of
+ * index.tsx); the small runtime in src/components/motion/engine.ts only sets
+ * data attributes and custom properties. Tokens are documented in section 1 so
+ * the other style sheets can use the same springs.
+ *
+ * Rules of this file
+ * - Only `transform`, `opacity` and (for one effect) `filter` are animated.
+ * - Nothing is hidden unless motion is allowed: every hidden start state sits
+ *   inside `prefers-reduced-motion: no-preference`.
+ * - Nothing stays hidden if JavaScript never arrives: a start state that waits
+ *   for the runtime is a paused CSS animation that lets go by itself after
+ *   `--m-failsafe`. With JavaScript switched off, <MotionRuntime> prints a
+ *   <noscript> style that shows everything at once.
+ * - Animations fill `backwards` only, so nothing is left on an element once
+ *   its entrance has finished.
+ *
+ *   1. Tokens            5. In-view fade and rise     9. Card hover, fading link
+ *   2. Shared helpers    6. Blur-in rows             10. Smooth scrolling
+ *   3. Rolling text      7. Scrubbed statement       11. Print
+ *   4. Page-load reveals 8. Scrubbed panel
+ */
+
+/* ------------------------------------------------------------------ 1. Tokens */
+
+:root {
+  /* Tweens, as measured. */
+  --ease-std: cubic-bezier(0.44, 0, 0.56, 1); /* header drop, line reveal, in-view rise */
+  --ease-contact: cubic-bezier(0.82, 0, 0.56, 1); /* single title block */
+  --ease-title: var(--ease-contact);
+  --ease-team: cubic-bezier(0.9, 0, 0.56, 1); /* heavier in-view rise for cards */
+  --ease-navroll: cubic-bezier(0.82, 0.08, 0.29, 1); /* header link roll */
+
+  /*
+   * Springs. The cubic-beziers are the closest fits (under 1.5% error); where
+   * linear() is supported they are replaced below by the exact curves.
+   *   --spring-flat    no overshoot      use with --dur-load (800ms) or --dur-hover (400ms)
+   *   --spring-soft    1.5% overshoot    use with --dur-spring-soft (380ms): menu, cards, rows
+   *   --spring-softer  2.8% overshoot    use with --dur-spring-softer (390ms): footer link fade-in
+   */
+  --spring-flat: cubic-bezier(0.284, 0.538, 0.103, 1.05);
+  --spring-soft: cubic-bezier(0.318, 0.59, 0.067, 1.148);
+  --spring-softer: cubic-bezier(0.334, 0.604, 0.073, 1.178);
+
+  --dur-load: 800ms; /* header drop, title words and lines, blur-in words */
+  --dur-in-view: 600ms; /* in-view rise, single title block */
+  --dur-hover: 400ms; /* rolling text */
+  --dur-spring-soft: 380ms;
+  --dur-spring-softer: 390ms;
+
+  --delay-header: 500ms;
+  --delay-in-view: 200ms;
+  --stagger-word: 200ms; /* title words, headline lines */
+  --stagger-blur: 50ms; /* blur-in words */
+  --stagger-card: 100ms; /* neighbouring cards: pass as <Reveal delay> */
+
+  --rise-token: 10px; /* words and lines */
+  --rise-block: 40px; /* rows, cards, blocks */
+  --rise-header: 80px;
+
+  /* The phone menu and the card hover use this pair. */
+  --transition-spring-soft: var(--dur-spring-soft) var(--spring-soft);
+
+  /* When the title words start, counted from first paint (see section 4). */
+  --m-load-base: 900ms;
+  /* How long a start state waits for the runtime before showing itself. */
+  --m-failsafe: 3000ms;
+}
+
+@supports (animation-timing-function: linear(0, 1)) {
+  :root {
+    /* Computed from the measured stiffness and damping (mass 1): 133.2 / 23.08, 505.6 / 35.98, 434.3 / 31.26. */
+    --spring-flat: linear(
+      0,
+      0.0095 1.563%,
+      0.0344 3.125%,
+      0.0706 4.688%,
+      0.1144 6.25%,
+      0.215 9.375%,
+      0.3208 12.5%,
+      0.4228 15.625%,
+      0.5164 18.75%,
+      0.5993 21.875%,
+      0.6711 25%,
+      0.732 28.125%,
+      0.7831 31.25%,
+      0.8254 34.375%,
+      0.8601 37.5%,
+      0.8884 40.625%,
+      0.9113 43.75%,
+      0.9445 50%,
+      0.9656 56.25%,
+      0.9789 62.5%,
+      0.9922 75%,
+      1
+    );
+    --spring-soft: linear(
+      0,
+      0.0083 1.563%,
+      0.0309 3.125%,
+      0.0647 4.688%,
+      0.1069 6.25%,
+      0.2081 9.375%,
+      0.3197 12.5%,
+      0.4318 15.625%,
+      0.5377 18.75%,
+      0.6334 21.875%,
+      0.717 25%,
+      0.7878 28.125%,
+      0.8463 31.25%,
+      0.8933 34.375%,
+      0.9301 37.5%,
+      0.9582 40.625%,
+      0.9789 43.75%,
+      1.0036 50%,
+      1.0134 56.25%,
+      1.0151 62.5%,
+      1.0096 75%,
+      1
+    );
+    --spring-softer: linear(
+      0,
+      0.0076 1.563%,
+      0.0284 3.125%,
+      0.0598 4.688%,
+      0.0996 6.25%,
+      0.1963 9.375%,
+      0.3052 12.5%,
+      0.524 18.75%,
+      0.6227 21.875%,
+      0.7103 25%,
+      0.7856 28.125%,
+      0.8484 31.25%,
+      0.8995 34.375%,
+      0.9397 37.5%,
+      0.9704 40.625%,
+      0.993 43.75%,
+      1.0088 46.875%,
+      1.0191 50%,
+      1.0279 56.25%,
+      1.0271 62.5%,
+      1.0156 75%,
+      1
+    );
+  }
+}
+
+/* After the first client-side navigation: no hydration to wait for, so the reference's own 400ms. */
+html[data-m-nav] {
+  --m-load-base: 400ms;
+}
+
+/* --------------------------------------------------------- 2. Shared helpers */
+
+@keyframes m-token-in {
+  from {
+    opacity: 0.001;
+    transform: translateY(var(--rise-token));
+  }
+}
+
+@keyframes m-rise-in {
+  from {
+    opacity: 0.001;
+    transform: translateY(var(--rise-block));
+  }
+}
+
+@keyframes m-blur-in {
+  from {
+    opacity: 0.001;
+    filter: blur(10px);
+    transform: translateY(var(--rise-token));
+  }
+}
+
+@keyframes m-header-in {
+  from {
+    opacity: 0.001;
+    transform: translateY(calc(-1 * var(--rise-header)));
+  }
+}
+
+/* Holds a start state until the runtime takes over, or until the failsafe delay has passed. */
+@keyframes m-hold {
+  from {
+    opacity: 0.001;
+  }
+}
+
+@keyframes m-hold-dim {
+  from {
+    opacity: var(--opacity-statement-rest, 0.4);
+  }
+}
+
+/* A word of split text. Words stay real text, with real spaces between them. */
+.m-w {
+  display: inline-block;
+}
+
+/* Text for assistive technology only (the animated copy next to it is aria-hidden). */
+.m-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+  user-select: none;
+}
+
+/* ------------------------------------------------------------ 3. Rolling text */
+
+/*
+ * <RollText>: the real label is in the flow and gives the element its size. On
+ * top of it sits an aria-hidden row with one box per character; each box draws
+ * its glyph twice (::before in place, ::after one line below) and rolls up by
+ * its own height when the enclosing link or button is hovered or focused.
+ * The copies are generated content, so they are not selected, copied or found.
+ */
+.m-roll {
+  --m-roll-dur: var(--dur-hover);
+  --m-roll-ease: var(--spring-flat);
+  --m-roll-stagger: 0.35; /* the whole wave takes 35% of the duration, whatever the length */
+  /* Inter's glyphs sit this far below the middle of the line box; the window is moved with them. */
+  --m-roll-shift: 0.0885em;
+
+  position: relative;
+  display: inline-block;
+  white-space: nowrap;
+  /* The row is built from single characters, so the label is set the same way. */
+  font-kerning: none;
+  font-variant-ligatures: none;
+}
+
+.m-roll[data-variant="nav"] {
+  --m-roll-ease: var(--ease-navroll);
+  --m-roll-stagger: 0.55;
+}
+
+.m-roll-chars {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .m-roll-text {
+    color: transparent;
+  }
+
+  .m-roll-chars {
+    position: absolute;
+    inset: 0;
+    display: block;
+    /* One line tall, centred on the glyphs: nothing is cut at rest, nothing shows of the copy. */
+    clip-path: inset(var(--m-roll-shift) -0.5em calc(-1 * var(--m-roll-shift)) -0.5em);
+    pointer-events: none;
+    user-select: none;
+  }
+
+  .m-roll-chars > span {
+    position: relative;
+    display: inline-block;
+    white-space: pre;
+    transition: transform var(--m-roll-dur) var(--m-roll-ease);
+    transition-delay: calc(var(--m-roll-dur) * var(--m-roll-stagger) / var(--n) * var(--i));
+  }
+
+  .m-roll-chars > span::before {
+    content: attr(data-c);
+  }
+
+  .m-roll-chars > span::after {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    content: attr(data-c);
+  }
+
+  :is(a, button:not(:disabled), summary, [data-m-roll-host]):focus-visible .m-roll-chars > span {
+    transform: translateY(-100%);
+  }
+
+  @media (hover: hover) {
+    :is(a, button:not(:disabled), summary, [data-m-roll-host]):hover .m-roll-chars > span {
+      transform: translateY(-100%);
+    }
+  }
+}
+
+/* Without the roll (reduced motion, forced colours) hovering still answers. */
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
+  :is(a, button:not(:disabled), summary, [data-m-roll-host]):is(:hover, :focus-visible) .m-roll-text {
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.2em;
+  }
+}
+
+/*
+ * <RollLine>: a whole line rolls at once, with the bouncy spring (card titles).
+ * The window is the line plus 4px above and below; the copy waits 8px under it.
+ */
+.m-rollline {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  overflow: clip;
+  padding-block: 4px;
+}
+
+.m-rollline-text,
+.m-rollline-copy {
+  display: block;
+}
+
+.m-rollline-copy {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .m-rollline-copy {
+    position: absolute;
+    inset: calc(100% + 4px) 0 auto;
+    display: block;
+    user-select: none;
+  }
+
+  .m-rollline-copy::before {
+    content: attr(data-c);
+  }
+
+  .m-rollline-text,
+  .m-rollline-copy {
+    transition: transform var(--transition-spring-soft);
+  }
+
+  :is(a, button:not(:disabled), [data-m-roll-host]):focus-visible :is(.m-rollline-text, .m-rollline-copy) {
+    transform: translateY(calc(-100% - 8px));
+  }
+
+  @media (hover: hover) {
+    :is(a, button:not(:disabled), [data-m-roll-host]):hover :is(.m-rollline-text, .m-rollline-copy) {
+      transform: translateY(calc(-100% - 8px));
+    }
+  }
+}
+
+/* ------------------------------------------------------- 4. Page-load reveals */
+
+@media (prefers-reduced-motion: no-preference) {
+  /*
+   * Header drop-in. Pure CSS, so it runs (and ends visible) with or without
+   * JavaScript. It does not replay after a client-side navigation, and it never
+   * hides something that has keyboard focus.
+   */
+  .m-header-drop {
+    animation: m-header-in var(--dur-load) var(--ease-std) var(--delay-header) backwards;
+  }
+
+  .m-header-drop:focus-within,
+  html[data-m-nav] .m-header-drop {
+    animation: none;
+  }
+
+  /*
+   * Title, word by word: the spring, 200ms apart. Pure CSS. The reference starts
+   * 400ms after its scripts have loaded, which is about 900ms after first paint;
+   * that is --m-load-base. After a client-side navigation it is 400ms.
+   */
+  .m-words > .m-w {
+    animation: m-token-in var(--dur-load) var(--spring-flat)
+      calc(var(--m-load-base) + var(--i) * var(--m-step, var(--stagger-word))) backwards;
+  }
+
+  /*
+   * Intro sentence, line by line: the runtime groups the words by rendered
+   * line (--m-line) and then sets data-m-in. Until then the words wait.
+   */
+  .m-lines:not([data-m-in]) > .m-w {
+    animation: m-hold 1ms linear var(--m-failsafe) backwards;
+  }
+
+  .m-lines[data-m-in="1"] > .m-w {
+    animation: m-token-in var(--dur-load) var(--ease-std) calc(var(--m-line, 0) * var(--stagger-word)) backwards;
+  }
+
+  /* One block that rises as a whole (short titles of utility pages). Pure CSS. */
+  .m-block {
+    animation: m-rise-in var(--dur-in-view) var(--ease-contact) backwards;
+  }
+}
+
+/* --------------------------------------------------- 5. In-view fade and rise */
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Waiting for the runtime: hidden, but only for as long as the failsafe allows. */
+  .m-rise:not([data-m-in]),
+  .m-blur:not([data-m-in]) {
+    animation: m-hold 1ms linear var(--m-failsafe) backwards;
+  }
+
+  /* The runtime is watching: hidden until half of the element is in view. */
+  .m-rise[data-m-armed]:not([data-m-in]),
+  .m-blur[data-m-armed]:not([data-m-in]) {
+    opacity: 0.001;
+    transform: translateY(var(--rise-block));
+    animation: none;
+  }
+
+  .m-rise[data-m-in="1"] {
+    animation: m-rise-in var(--dur-in-view) var(--m-rise-ease, var(--ease-std))
+      calc(var(--delay-in-view) + var(--m-delay, 0ms)) backwards;
+  }
+
+  .m-rise[data-m-in="1"][data-ease="heavy"] {
+    --m-rise-ease: var(--ease-team);
+  }
+}
+
+/* ------------------------------------------------------------ 6. Blur-in rows */
+
+/* A transform needs a box: an inline wrapper becomes an inline block. */
+span.m-blur {
+  display: inline-block;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* The row springs up 40px while its words sharpen in, 50ms apart. */
+  .m-blur[data-m-in="1"] {
+    animation: m-rise-in var(--transition-spring-soft) backwards;
+  }
+
+  .m-blur[data-m-in="1"] > .m-w {
+    animation: m-blur-in var(--dur-load) var(--ease-std) calc(var(--i) * var(--stagger-blur)) backwards;
+  }
+}
+
+/* ------------------------------------------------------- 7. Scrubbed statement */
+
+/*
+ * <ScrubText>: the runtime writes each character's opacity as the block moves
+ * from 80% to 30% of the window height. Without it every character is at full
+ * strength.
+ */
+:where(.m-scrub) {
+  position: relative;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .m-scrub:not([data-m-armed]) .m-c {
+    animation: m-hold-dim 1ms linear var(--m-failsafe) backwards;
+  }
+}
+
+/* ----------------------------------------------------------- 8. Scrubbed panel */
+
+/*
+ * <ScrubPanel>: the runtime writes --m-p (0 when the panel's top edge is at the
+ * bottom of the window, 1 when it reaches the top). The panel's own colour is
+ * painted on a tile behind the content, and that tile scales 0.2 to 1 and fades
+ * 0.5 to 1; the first child comes down 100px into place, the last one comes up.
+ * Without the runtime --m-p is 1: the finished state.
+ */
+:where(.m-panel) {
+  position: relative;
+  isolation: isolate;
+}
+
+.m-panel {
+  --m-p: 1;
+}
+
+.m-panel-tile {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* The colour moves to the tile (the runtime copies it into --m-panel-bg). */
+  .m-panel[data-m-armed] {
+    background-color: transparent !important;
+  }
+
+  .m-panel[data-m-armed] > .m-panel-tile {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    display: block;
+    border-radius: inherit;
+    background: var(--m-panel-bg, transparent);
+    pointer-events: none;
+  }
+
+  .m-panel[data-m-armed] > .m-panel-tile,
+  .m-panel[data-m-armed] [data-m-part="tile"] {
+    opacity: calc(0.5 + 0.5 * var(--m-p));
+    transform: scale(calc(0.2 + 0.8 * var(--m-p)));
+  }
+
+  .m-panel[data-m-armed] > .m-panel-tile + :not([data-m-part]),
+  .m-panel[data-m-armed] [data-m-part="from-above"] {
+    transform: translateY(calc((1 - var(--m-p)) * -100px));
+  }
+
+  .m-panel[data-m-armed] > :last-child:not([data-m-part], .m-panel-tile),
+  .m-panel[data-m-armed] [data-m-part="from-below"] {
+    transform: translateY(calc((1 - var(--m-p)) * 100px));
+  }
+
+  /* Only while the panel is on its way: keep the moving parts on their own layers. */
+  .m-panel[data-m-moving] > *,
+  .m-panel[data-m-moving] [data-m-part] {
+    will-change: transform;
+  }
+}
+
+/* ------------------------------------------------ 9. Card hover, fading link */
+
+/*
+ * Card hover: put `m-card` on the link, `m-card-zoom` on the layer that fills
+ * the rounded frame (the frame clips it), and a <RollLine> on the title.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  .m-card-zoom {
+    transition: transform var(--transition-spring-soft);
+  }
+
+  .m-card:focus-visible .m-card-zoom {
+    transform: scale(1.05);
+  }
+
+  @media (hover: hover) {
+    .m-card:hover .m-card-zoom {
+      transform: scale(1.05);
+    }
+  }
+}
+
+/*
+ * Footer links: half strength at rest, full on hover or focus. In with the
+ * softer spring, out with the soft one, as measured.
+ */
+.m-fade-link {
+  opacity: var(--opacity-on-dark-muted, 0.5);
+}
+
+.m-fade-link:is(:hover, :focus-visible) {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .m-fade-link {
+    transition: opacity var(--dur-spring-soft) var(--spring-soft);
+  }
+
+  .m-fade-link:is(:hover, :focus-visible) {
+    transition: opacity var(--dur-spring-softer) var(--spring-softer);
+  }
+}
+
+/* -------------------------------------------------------- 10. Smooth scrolling */
+
+/*
+ * Wheel smoothing is done by the lenis package (see engine.ts); its own small
+ * style sheet is imported by the runtime. While it runs, in-page jumps must be
+ * instant so the two do not fight.
+ */
+html.lenis {
+  scroll-behavior: auto !important;
+}
+
+/* ------------------------------------------------------------------ 11. Print */
+
+@media print {
+  .m-header-drop,
+  .m-words > .m-w,
+  .m-lines > .m-w,
+  .m-block,
+  .m-rise,
+  .m-blur,
+  .m-blur > .m-w,
+  .m-scrub .m-c {
+    opacity: 1 !important;
+    filter: none !important;
+    transform: none !important;
+    animation: none !important;
+  }
+
+  .m-panel {
+    --m-p: 1 !important;
+  }
+}

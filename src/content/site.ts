@@ -27,6 +27,52 @@ export const socials: readonly SocialChannel[] = [
   { id: "tiktok", label: "TikTok", handle: null, url: null },
 ];
 
+/** Site-wide motion switches. Set `smoothScroll` to false to turn smooth wheel scrolling off. */
+export const motion = { smoothScroll: true } as const;
+
+export type NavItem = { label: string; href: string };
+
+/** The pages named in the header, in order. The footer's "Pages" list is Home plus these. */
+export const navigation: readonly NavItem[] = [
+  { label: "About", href: "/about" },
+  { label: "Channels", href: "/channels" },
+  { label: "Newsletter", href: "/newsletter" },
+  { label: "Contact", href: "/contact" },
+];
+
+/**
+ * The header's call to action. It points at the sign-up panel on the home page
+ * (the element with id "join"). `shortLabel` is what a phone shows.
+ */
+export const joinLink = {
+  label: "Join the waitlist",
+  shortLabel: "Join",
+  href: "/#join",
+} as const;
+
+/** Words and link lists of the footer. The "Channels" list is built from `socials`. */
+export const footer = {
+  /** The closing line, in large type. Keep it to one short sentence. */
+  headline: "A place for kind people and honest stories.",
+  pages: {
+    title: "Pages",
+    links: [{ label: "Home", href: "/" }, ...navigation] as readonly NavItem[],
+  },
+  channels: {
+    title: "Channels",
+    /** Shown next to a channel that has no URL yet. */
+    pendingLabel: "Soon",
+  },
+  legal: {
+    title: "Legal",
+    links: [
+      { label: "Privacy Policy", href: "/privacy" },
+      { label: "Terms", href: "/terms" },
+      { label: "Email preferences", href: "/preferences" },
+    ] as readonly NavItem[],
+  },
+} as const;
+
 /**
  * Copy for the home page. Every line here is a statement about the project as it
  * stands today: no dates, numbers or promises that are not decided yet.
