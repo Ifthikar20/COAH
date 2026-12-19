@@ -15,9 +15,9 @@ export type SocialChannel = {
 export const site = {
   name: "Core of a Human",
   shortName: "COAH",
-  tagline: "Kind people and story.",
+  tagline: "A society of human thought.",
   description:
-    "Core of a Human is a community for people who share human thoughts and values. Join the waitlist.",
+    "Core of a Human is a media company making videos and stories about what humans are capable of in the age of AI. Sign up to be in a video.",
   locale: "en",
 } as const;
 
@@ -45,15 +45,15 @@ export const navigation: readonly NavItem[] = [
  * (the element with id "join"). `shortLabel` is what a phone shows.
  */
 export const joinLink = {
-  label: "Join the waitlist",
-  shortLabel: "Join",
+  label: "Be in a video",
+  shortLabel: "Sign up",
   href: "/#join",
 } as const;
 
 /** Words and link lists of the footer. The "Channels" list is built from `socials`. */
 export const footer = {
   /** The closing line, in large type. Keep it to one short sentence. */
-  headline: "A place for kind people and honest stories.",
+  headline: "Reflect on what humans are capable of.",
   pages: {
     title: "Pages",
     links: [{ label: "Home", href: "/" }, ...navigation] as readonly NavItem[],
@@ -79,13 +79,13 @@ export const footer = {
  */
 export const home = {
   /** Small label above the headline. */
-  label: "Waitlist open",
+  label: "Casting open",
   headline: site.tagline,
   intro:
-    "Core of a Human is a new community for people who share human thoughts and values. We're not open yet, but the waitlist is.",
+    "Core of a Human is a media company making videos and stories about what humans are capable of in the age of AI. Casting is open.",
   /** Short facts shown under the sign-up card. The channels fact is built from `socials`. */
   facts: [
-    { term: "Waitlist", value: "Open now", note: "Your email address is all we ask for." },
+    { term: "Casting", value: "Open now", note: "Your email address is all we ask for." },
     { term: "Newsletter", value: "Planned", note: "It's optional. Opt in on the card above." },
   ],
 } as const;

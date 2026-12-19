@@ -24,7 +24,7 @@ const PHOTO = {
  */
 export function SignupPanel({ source = "home" }: { source?: string }) {
   return (
-    <section className="signup-panel" id="join" aria-label="Join the waitlist">
+    <section className="signup-panel" id="join" aria-label="Sign up for casting">
       {/* Decoration: all the words are on the card. The blurred placeholder behind it is in the CSS. */}
       <picture className="signup-panel-media">
         <source type="image/webp" srcSet={PHOTO.webp} sizes={PHOTO.sizes} />

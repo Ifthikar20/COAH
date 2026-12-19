@@ -28,7 +28,7 @@ export const PAGE_ROUTES = {
 } as const;
 
 /** Shown wherever an address the owner has not filled in yet would otherwise appear. */
-export const CONTACT_PENDING = "A contact address will be listed here before we open.";
+export const CONTACT_PENDING = "A contact address will be listed here soon.";
 
 /** Status words used next to a channel, on every page that lists them. */
 export const channelStatus = {
@@ -44,21 +44,21 @@ export const about = {
   meta: {
     title: "About",
     description:
-      "What Core of a Human is, what we care about, where things stand before we open, and how we treat the email address you give us.",
+      "Why Core of a Human exists, what we make, what we care about, and how we treat the email address you give us.",
   },
 
   /** The opening statement and the page's h1. */
   statement:
-    "Core of a Human is a new community for people who share human thoughts and values. We are making a place for kind people and the stories they carry.",
+    "Core of a Human is a media company. We make videos and stories about what humans are capable of in the age of AI.",
 
   /** Three short columns under the statement. The channels column is built from site.ts. */
   info: {
     status: {
       label: "Status",
-      lines: ["Not open yet", "The waitlist is open"],
+      lines: ["Early days", "Casting is open"],
     },
     joining: {
-      label: "To join",
+      label: "To take part",
       lines: ["An email address is all we ask for", `For people aged ${operator.minimumAge} or older`],
     },
     channelsLabel: "Channels",
@@ -66,34 +66,34 @@ export const about = {
 
   /** The row under the divider: a short line on the left, a paragraph and a button on the right. */
   caption: {
-    line: "Kind people and story.",
-    text: "We are at the very beginning. For now there is a waitlist: leave your email address and we will email you only about the waitlist, to confirm your place and to invite you when Core of a Human opens. Joining costs nothing.",
-    action: "Join the waitlist",
+    line: "A society of human thought.",
+    text: "We are at the very beginning. If you would like to be in one of our videos, sign up for casting: leave your email address and we will email you only about casting, to confirm your address and when we are looking for people. It costs nothing.",
+    action: "Sign up for casting",
   },
 
   /** The big statement that fills in as the reader scrolls. */
   belief:
-    "We think the core of a human is not what someone has achieved, or how loudly they can say it. It is how they treat other people, what they have lived through, and the stories they are willing to share. Core of a Human is meant to be a place for exactly that: kind people, honest stories, and the time to listen to each other.",
+    "As machines learn to do more of what we used to do, it is worth asking what is left that is ours. We think it is a lot: the ability to imagine, to doubt, to judge, to care, to make something new and to change our minds. Core of a Human is here to put that on camera: real people thinking, imagining and caring, out loud and together.",
 
   /** Intentions, not features. Each is a short paragraph. */
   values: {
     label: "What we care about",
     items: [
       {
-        title: "Kindness first",
-        text: "We want this to be a place where people are gentle with each other, most of all when they disagree. It is the one thing we do not want to trade away.",
+        title: "Thinking for yourself",
+        text: "Your own thinking is the point here: half-formed ideas, honest doubts and changed minds included. Nobody needs to have it all figured out.",
       },
       {
-        title: "Listening before answering",
-        text: "A story deserves to be heard before it is judged or fixed. We hope to make room for the kind of attention that is hard to find elsewhere.",
+        title: "What humans can do",
+        text: "Imagination, judgement, empathy, craft, courage. We want to notice and share what people are capable of, in the big moments and the small ones.",
       },
       {
-        title: "Honest stories",
-        text: "Nobody's life is a highlight reel. We care about stories told the way they happened, the ordinary and the difficult ones included.",
+        title: "Human words",
+        text: "We are not against tools. But what we care about most are thoughts someone actually had, put in their own words.",
       },
       {
-        title: "Being human together",
-        text: "People are more alike than their opinions suggest. We would like to start from what we share: care, doubt, hope, and the wish to be understood.",
+        title: "Thinking together, kindly",
+        text: "A society of thought needs disagreement, and disagreement needs kindness. We want people to listen before they answer and stay gentle when they differ.",
       },
       {
         title: "Respect for your attention",
@@ -101,7 +101,7 @@ export const about = {
       },
       {
         title: "Saying what we do not know",
-        text: "A lot is still undecided, the day we open included. Where that is the case we would rather say so plainly than guess.",
+        text: "A lot is still undecided, the date of our first videos included. Where that is the case we would rather say so plainly than guess.",
       },
     ],
   },
@@ -109,7 +109,7 @@ export const about = {
   /** One principle, set large in a flat panel. */
   principle: {
     label: "One principle",
-    text: "If it does not make room for kindness or for someone's story, it does not belong here.",
+    text: "If it does not help people think, imagine or care for themselves, we will not make it.",
   },
 
   /**
@@ -118,9 +118,9 @@ export const about = {
    */
   standing: {
     label: "Where things stand",
-    waitlist: { title: "Waitlist", note: "Open now" },
+    waitlist: { title: "Casting", note: "Open now" },
     newsletter: { title: "Newsletter", note: "Planned, not started" },
-    opening: { title: "Opening date", note: "Not set yet" },
+    opening: { title: "First videos", note: "No date yet" },
     /** Notes for a channel, by state. The handle is added to a live channel's note. */
     channelLive: "Live now",
     channelSoon: "Coming, no date yet",
@@ -165,8 +165,8 @@ export const about = {
   },
 
   closing: {
-    title: "The waitlist is open. Come as you are.",
-    action: "Join the waitlist",
+    title: "Casting is open. Come as you are.",
+    action: "Sign up for casting",
   },
 } as const;
 
@@ -178,12 +178,12 @@ export const channels = {
   meta: {
     title: "Channels",
     description:
-      "Where to find Core of a Human before we open: X today, with YouTube and TikTok on the way.",
+      "Where to watch Core of a Human: X today, with YouTube and TikTok on the way.",
   },
 
   /** The opening statement and the page's h1. */
   statement:
-    "Until we open, Core of a Human lives on a few public channels. Here is where to find us today, and where we plan to be next.",
+    "Core of a Human makes videos and stories for a few public channels. Here is where to find us today, and where we plan to be next.",
 
   info: {
     liveLabel: "Live now",
@@ -205,18 +205,18 @@ export const channels = {
   purpose: {
     x: {
       kind: "Short posts",
-      live: "X is where Core of a Human speaks in public today: short posts in the spirit of the community, and news as things take shape. It is the quickest way to see what we sound like.",
-      soon: "We plan to use X for short posts in the spirit of the community, and for news as things take shape. The account is not open yet.",
+      live: "X is where Core of a Human speaks in public today: short posts, ideas we are thinking about, and news about our videos. It is the quickest way to see what we sound like.",
+      soon: "We plan to use X for short posts, ideas we are thinking about, and news about our videos. The account is not open yet.",
     },
     youtube: {
       kind: "Video",
-      live: "YouTube is where we share longer stories, told on video and given the time they need.",
-      soon: "We plan to use YouTube for longer stories told on video, given the time they need. The channel is not open yet, and we have not set a day for it.",
+      live: "YouTube is home to our longer videos: real people thinking out loud, given the time they need.",
+      soon: "We plan to make YouTube the home of our longer videos: real people thinking out loud, given the time they need. The channel is not open yet, and we have not set a day for it.",
     },
     tiktok: {
       kind: "Short video",
-      live: "TikTok is where we share short videos: small moments and stories from the community.",
-      soon: "We plan to use TikTok for short videos: small moments and stories. The account is not open yet, and we will link it here when it is.",
+      live: "TikTok is where we share short videos: quick questions and moments of people thinking.",
+      soon: "We plan to use TikTok for short videos: quick questions and moments of people thinking. The account is not open yet, and we will link it here when it is.",
     },
   } satisfies Record<SocialChannel["id"], { kind: string; live: string; soon: string }>,
 
@@ -228,11 +228,11 @@ export const channels = {
     text: "These channels run on other companies' services, which have their own terms and privacy policies. We link to them and never embed them: nothing from those services loads on this site, so they only see you if you follow a link.",
   },
 
-  /** The row that points back to the waitlist and the newsletter. */
+  /** The row that points back to casting and the newsletter. */
   invite: {
     label: "Stay in touch",
-    text: "The surest way to hear from us is the waitlist: we email your invitation when Core of a Human opens. News in between, such as a new channel, is what the newsletter is for. It has not started yet, and you can ask for it when you join.",
-    action: "Join the waitlist",
+    text: "Want to be in one of our videos? Sign up for casting and we will email you when we are looking for people. News in between, such as a new video or channel, is what the newsletter is for. It has not started yet, and you can ask for it when you sign up.",
+    action: "Sign up for casting",
     secondary: "About the newsletter",
   },
 } as const;
@@ -248,7 +248,7 @@ export const newsletter = {
   meta: {
     title: "Newsletter",
     description:
-      "The Core of a Human newsletter: stories, community news and updates on what we launch. It is optional, it has not started yet, and you can leave at any time.",
+      "The Core of a Human newsletter: new videos, stories and updates on what we make. It is optional, it has not started yet, and you can leave at any time.",
   },
 
   title: "Newsletter",
@@ -257,9 +257,9 @@ export const newsletter = {
 
   overview: {
     label: "What you get",
-    lead: "The Core of a Human newsletter will bring stories, community news and updates on what we launch. It has not started yet. Ask for it now, and the first issue will reach you when it does.",
+    lead: "The Core of a Human newsletter will bring new videos, stories and updates on what we make. It has not started yet. Ask for it now, and the first issue will reach you when it does.",
     body: [
-      "It is optional and separate from the waitlist. Joining the waitlist never signs you up for the newsletter: it has its own box on the card above, and that box is never ticked for you. If all you want is the invitation when we open, leave it empty.",
+      "It is optional and separate from casting. Signing up for casting never signs you up for the newsletter: it has its own box on the card above, and that box is never ticked for you. If all you want is to hear about casting, leave it empty.",
       "We have not decided how often it will go out, so we will not promise a rhythm. What we can say is how it will treat you: our emails carry no tracking pixels and no tracked links, and every one of them has a link to unsubscribe.",
     ],
   },
@@ -269,7 +269,7 @@ export const newsletter = {
     heading: "(DETAILS)",
     contents: {
       label: "Contents",
-      value: "Stories, community news and updates on what we launch",
+      value: "New videos, stories and updates on what we make",
     },
     status: { label: "Status", value: "Not started yet" },
     frequency: { label: "How often", value: "Not decided yet" },
@@ -299,7 +299,7 @@ export const newsletter = {
       {
         figure: "03",
         title: "The first issue",
-        text: "It arrives when the newsletter starts. We have not set a date. Until then, the only other email we send you is your invitation when we open.",
+        text: "It arrives when the newsletter starts. We have not set a date. Until then, the only other emails we send you are casting calls, when we are looking for people to be in a video.",
       },
     ],
   },
@@ -309,9 +309,9 @@ export const newsletter = {
     title: "Questions",
     items: [
       {
-        question: "Does joining the waitlist sign me up for the newsletter?",
+        question: "Does signing up for casting sign me up for the newsletter?",
         answer:
-          "No. The waitlist and the newsletter are separate choices. You only get the newsletter if you tick its box, and it is never ticked for you.",
+          "No. Casting and the newsletter are separate choices. You only get the newsletter if you tick its box, and it is never ticked for you.",
         link: null,
       },
       {
@@ -334,12 +334,12 @@ export const newsletter = {
       },
       {
         question: "Does it cost anything?",
-        answer: "No. Joining the waitlist and asking for the newsletter cost nothing.",
+        answer: "No. Signing up for casting and asking for the newsletter cost nothing.",
         link: null,
       },
       {
         question: "Is there a minimum age?",
-        answer: `Yes. The waitlist and the newsletter are for people aged ${operator.minimumAge} or older, as the Terms say.`,
+        answer: `Yes. Casting and the newsletter are for people aged ${operator.minimumAge} or older, as the Terms say.`,
         link: "terms",
       },
     ],
@@ -372,7 +372,7 @@ export const contact = {
   title: "Contact",
 
   /** The sentence on the left of the contact block. */
-  sentence: "A question, an idea or a story to share? Write to us.",
+  sentence: "A question, an idea for a video, or a story to share? Write to us.",
 
   general: {
     label: "General questions",
@@ -398,7 +398,7 @@ export const contact = {
   },
 
   closing: {
-    title: "Not on the waitlist yet? There is room.",
-    action: "Join the waitlist",
+    title: "Want to be in a video? Casting is open.",
+    action: "Sign up for casting",
   },
 } as const;

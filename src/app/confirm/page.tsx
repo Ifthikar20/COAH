@@ -75,8 +75,8 @@ function ConfirmCard({ view }: { view: ConfirmView }) {
       return (
         <FlowCard title="Confirm your email">
           <p>
-            Please confirm that <strong>{view.emailMasked}</strong> should join the{" "}
-            {operator.brandName} waitlist
+            Please confirm that <strong>{view.emailMasked}</strong> should be on the{" "}
+            {operator.brandName} casting list
             {view.newsletter ? " and receive the newsletter when it starts" : ""}.
           </p>
           <form method="post" action={ACTIONS.confirm}>
@@ -90,12 +90,12 @@ function ConfirmCard({ view }: { view: ConfirmView }) {
       );
     case "confirmed":
       return (
-        <FlowCard title="You're on the waitlist.">
-          <p>We&apos;ll email you when {operator.brandName} opens.</p>
+        <FlowCard title="You're on the casting list.">
+          <p>We&apos;ll email you when we&apos;re looking for people to be in a video.</p>
           {/* Worded to be true for everyone who lands here: the receipt goes to people who
               just joined, not to someone who only confirmed a change to what they receive. */}
           <p>
-            If you&apos;ve just joined, a receipt is on its way. It has links to change your
+            If you&apos;ve just signed up, a receipt is on its way. It has links to change your
             choices or delete your data at any time, and so does every email we send.
           </p>
           <HomeAction />
@@ -112,17 +112,17 @@ function ConfirmCard({ view }: { view: ConfirmView }) {
       return (
         <FlowCard title="This link has expired.">
           <p>
-            Confirmation links work for {retention.confirmationLinkDays} days. Join again on the
+            Confirmation links work for {retention.confirmationLinkDays} days. Sign up again on the
             home page and we&apos;ll send you a new one.
           </p>
-          <HomeAction label="Join again" variant="primary" />
+          <HomeAction label="Sign up again" variant="primary" />
         </FlowCard>
       );
     case "invalid":
       return (
         <FlowCard title="This link isn't valid.">
           <p>
-            It may be incomplete or no longer in use. You can join the waitlist on the home page.
+            It may be incomplete or no longer in use. You can sign up for casting on the home page.
           </p>
           <HomeAction label="Go to the home page" variant="primary" />
         </FlowCard>

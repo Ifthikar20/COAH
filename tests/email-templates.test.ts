@@ -329,12 +329,12 @@ describe("confirmation email", () => {
   });
 
   it("says where and when the address was entered, in UTC", () => {
-    expect(signup.subject).toBe(`Confirm your email for ${site.name}`);
+    expect(signup.subject).toBe(`Confirm your place on the ${site.name} casting list`);
     const text = unwrap(signup.text);
     expect(text).toContain(
-      `This email address was entered at coah.example on ${requestedAtText} to join the ${site.name} waitlist. If that was you, please confirm:`,
+      `This email address was entered at coah.example on ${requestedAtText} to sign up for the ${site.name} casting list. If that was you, please confirm:`,
     );
-    expect(signup.html).toContain(`at coah.example on ${requestedAtText} to join`);
+    expect(signup.html).toContain(`at coah.example on ${requestedAtText} to sign up for`);
     expect(signup.html).toContain(">Confirm my email<");
     expect(signup.text).toContain(`\nConfirm my email:\n${confirmUrl}\n`);
   });
@@ -344,13 +344,13 @@ describe("confirmation email", () => {
       ...signupInput(false),
       requestedAt: new Date("2027-01-01T03:30:00+05:30"),
     });
-    expect(unwrap(email.text)).toContain("on 31 December 2026, 22:00 UTC to join");
+    expect(unwrap(email.text)).toContain("on 31 December 2026, 22:00 UTC to sign up for");
   });
 
   it("lists exactly what confirming agrees to, in the order the form asked", () => {
     const text = unwrap(signup.text);
     expect(text).toContain(
-      `By confirming, you agree that we may email you: - about the waitlist: your place, and your invitation when ${site.name} opens You can unsubscribe or have your data deleted at any time; every email we send has a link for that.`,
+      `By confirming, you agree that we may email you: - about the casting list: to confirm your place, and when we're looking for people to be in a video You can unsubscribe or have your data deleted at any time; every email we send has a link for that.`,
     );
     // The button comes before the list, which comes before the way out.
     const order = ["Confirm my email:", "By confirming, you agree", "If this wasn't you"].map(
@@ -363,10 +363,10 @@ describe("confirmation email", () => {
   it("adds the newsletter to the request and to the list when it was asked for", () => {
     const text = unwrap(confirmationEmail(signupInput(true)).text);
     expect(text).toContain(
-      `to join the ${site.name} waitlist and to receive the ${site.name} newsletter.`,
+      `to sign up for the ${site.name} casting list and to receive the ${site.name} newsletter.`,
     );
     expect(text).toContain(
-      `when ${site.name} opens - the ${site.name} newsletter, once it starts You can unsubscribe`,
+      `people to be in a video - the ${site.name} newsletter, once it starts You can unsubscribe`,
     );
   });
 
@@ -412,7 +412,7 @@ describe("confirmation email", () => {
       "If this wasn't you, you don't need to do anything. The link expires in 7 days and nothing will change.",
     );
     // Nothing is deleted or removed when a subscriber ignores a change request.
-    expect(text).not.toMatch(/deleted after|Remove this address|to join the/);
+    expect(text).not.toMatch(/deleted after|Remove this address|to sign up for the/);
   });
 
   it.each(updateCases)("$name: goes to a subscriber, so the footer has the way out", ({ email }) => {
@@ -442,9 +442,9 @@ describe("emails to subscribers", () => {
   it("welcome: is a receipt of what was signed up for, with the way to change it", () => {
     const email = welcomeEmail({ ...subscriber, newsletter: false });
     const text = unwrap(email.text);
-    expect(email.subject).toBe(`You're on the ${site.name} waitlist`);
+    expect(email.subject).toBe(`You're on the ${site.name} casting list`);
     expect(text).toContain(
-      `Thanks, your email is confirmed. What you signed up for: - Waitlist: yes. We'll email your invitation when ${site.name} opens. - Newsletter: no. Change your choices or delete your data any time:`,
+      `Thanks, your email is confirmed. What you signed up for: - Casting calls: yes. We'll email you when we're looking for people to be in a video. - Newsletter: no. Change your choices or delete your data any time:`,
     );
     expect(email.text).toContain(`\nOpen email preferences:\n${manageUrl}\n`);
     expect(email.html).toContain(">Open email preferences</a>");
@@ -463,7 +463,7 @@ describe("emails to subscribers", () => {
     const email = alreadySubscribedEmail({ ...subscriber, newsletter: false });
     const text = unwrap(email.text);
     expect(text).toContain(
-      `This address is already on the ${site.name} waitlist. Nothing has changed.`,
+      `This address is already on the ${site.name} casting list. Nothing has changed.`,
     );
     expect(text).toContain("If that wasn't you, you don't need to do anything.");
     expect(email.html).toContain(`<a href="${escapeHtml(manageUrl)}" class="button"`);

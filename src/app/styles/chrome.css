@@ -277,7 +277,7 @@
 .site-footer-headline {
   max-width: var(--footer-headline-max);
   margin: 0;
-  font-size: var(--text-h3);
+  font-size: var(--text-h4);
   font-weight: var(--weight-semibold);
   line-height: var(--leading-h3);
   letter-spacing: var(--tracking-tight);
@@ -348,13 +348,13 @@
   text-transform: uppercase;
 }
 
-/* The operator line and the copyright: 80px under the lists, 40px above the wordmark. */
+/* The operator line and the copyright: under the lists, just above the wordmark. */
 .site-footer-meta {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   gap: var(--space-8) var(--space-40);
-  margin-bottom: calc(var(--space-40) - var(--footer-gap));
+  margin-bottom: calc(var(--space-20) - var(--footer-gap));
   font-size: var(--text-caption);
   font-weight: var(--weight-regular);
   line-height: var(--leading-body);
@@ -372,8 +372,9 @@
   white-space: nowrap;
 }
 
-/* The owner's mark, as wide as the footer. It has no hover, no reveal and no scroll effect. */
+/* The owner's mark, capped so the footer stays compact. It has no hover, no reveal and no scroll effect. */
 .site-footer-wordmark {
+  width: min(100%, var(--footer-wordmark-max));
   color: var(--color-on-dark);
 }
 

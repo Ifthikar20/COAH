@@ -5,9 +5,9 @@
  * qualified lawyer before launch, in particular the sections on liability and
  * governing law.
  *
- * It covers the website, the waitlist and the planned newsletter only. The
- * community needs its own terms and community rules before it opens; nothing
- * here binds anyone to those in advance. There is deliberately no arbitration
+ * It covers the website, the casting list (stored as `waitlist`) and the planned
+ * newsletter only. Taking part in a video needs its own separate agreement (for
+ * example a release form); nothing here covers that. There is deliberately no arbitration
  * clause and no class-action waiver.
  * The operator's details and the owner's decisions come from src/content/legal.ts.
  */
@@ -31,18 +31,18 @@ import {
 export const metadata: Metadata = {
   title: "Terms of Use",
   description:
-    "The terms for using the Core of a Human website, joining the waitlist and receiving the newsletter.",
+    "The terms for using the Core of a Human website, joining the casting list and receiving the newsletter.",
   alternates: { canonical: ROUTES.terms },
 };
 
 const sections = [
   { id: "about", title: "About these Terms" },
   { id: "eligibility", title: "Who can join" },
-  { id: "waitlist", title: "The waitlist" },
+  { id: "casting-list", title: "The casting list" },
   { id: "newsletter", title: "The newsletter" },
   { id: "privacy", title: "Emails and your privacy" },
   { id: "acceptable-use", title: "Acceptable use" },
-  { id: "community", title: "The community to come" },
+  { id: "taking-part", title: "Taking part in a video" },
   { id: "what-you-send-us", title: "What you send us" },
   { id: "intellectual-property", title: "Our name, logo and content" },
   { id: "third-party-services", title: "Other services and links" },
@@ -82,29 +82,31 @@ export default function TermsPage() {
           <h2 id="in-short">In short</h2>
           <ul>
             <li>
-              Joining the waitlist is free. It does not guarantee access to Core of a Human, or a
-              date.
+              Joining the casting list is free. It does not guarantee that you will be asked to take
+              part in, or appear in, any video.
             </li>
             <li>The newsletter is optional, and you can unsubscribe at any time.</li>
             <li>You must be {operator.minimumAge} or older to join.</li>
             <li>Sign up only yourself, with your own email address, and do not use bots.</li>
             <li>
-              The community will have its own rules when it opens. You will be asked to accept them
-              before you join it.
+              If we invite you to be in a video, we will explain what is involved and ask for your
+              separate agreement before any filming.
             </li>
           </ul>
         </section>
 
         <LegalSection sections={sections} id="about">
           <p>
-            Core of a Human (COAH) is run by <Fill value={operator.legalName} />,{" "}
-            <Fill value={operator.postalAddress} />. In these Terms, “we”, “us” and “our” mean that
-            operator. The Terms cover this website, the waitlist and the newsletter, and they are an
-            agreement between you and us.
+            Core of a Human (COAH) is a media company that makes videos and stories about what
+            humans are capable of in the age of AI. It is run by{" "}
+            <Fill value={operator.legalName} />, <Fill value={operator.postalAddress} />. In these
+            Terms, “we”, “us” and “our” mean
+            that operator. The Terms cover this website, the casting list and the newsletter, and
+            they are an agreement between you and us.
           </p>
           <p>
             You accept them when you tick the box “{termsCheckboxLabel}” on the sign-up form and
-            join the waitlist. If you do not agree with them, please do not join. We ask everyone who
+            join the casting list. If you do not agree with them, please do not join. We ask everyone who
             uses this site, whether they join or not, to follow the rules on{" "}
             <a href="#acceptable-use">acceptable use</a>.
           </p>
@@ -118,16 +120,21 @@ export default function TermsPage() {
           </p>
         </LegalSection>
 
-        <LegalSection sections={sections} id="waitlist">
+        <LegalSection sections={sections} id="casting-list">
           <p>
-            The waitlist is a list of people who have asked to hear when Core of a Human opens.
-            Joining is free, and nothing is being sold.
+            The casting list is a list of people who have asked to hear when we are looking for
+            people to be in a video. Joining is free, and nothing is being sold.
           </p>
           <p>
-            Core of a Human is not open yet. Joining the waitlist does not guarantee that you will
-            get access, a particular place in line, an opening date or any particular feature. We
-            may invite people in any order and at different times, and we may change, pause or
-            close the waitlist at any time.
+            Being on the casting list does not guarantee that you will be asked to take part, or
+            that you will appear in any video. We may contact people in any order and at different
+            times, and we may change, pause or close the casting list at any time.
+          </p>
+          <p>
+            From the casting list we send a confirmation email, a short receipt once you have
+            confirmed, and emails when we are looking for people to be in a video. We also send a
+            note if your address is entered in the form again, and a link to your email
+            preferences when you ask for one.
           </p>
         </LegalSection>
 
@@ -136,7 +143,7 @@ export default function TermsPage() {
             The newsletter is optional. You receive it only if you tick its separate box when you
             sign up, or switch it on later in your{" "}
             <Link href={ROUTES.preferences}>email preferences</Link>, and you do not need it to
-            keep your place on the waitlist.
+            stay on the casting list.
           </p>
           <p>
             The newsletter is planned and has not started yet. What it contains and how often it is
@@ -170,12 +177,12 @@ export default function TermsPage() {
           </p>
         </LegalSection>
 
-        <LegalSection sections={sections} id="community">
+        <LegalSection sections={sections} id="taking-part">
           <p>
-            These Terms do not cover the Core of a Human community itself, which is not open yet.
-            When it opens, it will have its own community rules and updated terms. You will be
-            asked to read and accept them before you join, and you are free to say no. Nothing in
-            these Terms promises what the community will include.
+            If we invite you to take part in a video, we will explain what is involved and ask for
+            your separate agreement, for example a release form, before any filming. You are free
+            to say no. These Terms do not cover taking part in a video: that is covered by the
+            separate agreement.
           </p>
         </LegalSection>
 
@@ -227,7 +234,7 @@ export default function TermsPage() {
 
         <LegalSection sections={sections} id="no-warranties">
           <p>
-            The site, the waitlist and the newsletter are free, and we provide them “as is” and “as
+            The site, the casting list and the newsletter are free, and we provide them “as is” and “as
             available”. As far as the law allows, we make no promise that they will always be
             available, free of errors or suited to a particular purpose. This does not affect any
             right the law gives you that cannot be set aside by agreement.
@@ -245,7 +252,7 @@ export default function TermsPage() {
           <ul>
             <li>
               we are not liable for indirect or consequential loss, or for loss of profit, revenue,
-              data or goodwill, arising from your use of the site, the waitlist or the newsletter,
+              data or goodwill, arising from your use of the site, the casting list or the newsletter,
               or from not being able to use them;
             </li>
             <li>
@@ -266,7 +273,7 @@ export default function TermsPage() {
           <p>
             You can leave at any time by unsubscribing or by deleting your data on the{" "}
             <Link href={ROUTES.preferences}>Email preferences</Link> page. We may remove a sign-up
-            that breaks these Terms, and we may pause or close the site, the waitlist or the
+            that breaks these Terms, and we may pause or close the site, the casting list or the
             newsletter at any time. The sections on our name and content, warranties, liability
             and governing law continue to apply afterwards.
           </p>
@@ -304,11 +311,11 @@ export default function TermsPage() {
         <LegalSection sections={sections} id="general">
           <p>
             These Terms, together with the wording on the sign-up form, are the whole agreement
-            between you and us about the site, the waitlist and the newsletter. If a court finds
+            between you and us about the site, the casting list and the newsletter. If a court finds
             part of them invalid, the rest still applies. If we do not enforce a term straight
             away, we may still enforce it later. If Core of a Human passes to a new operator, we
             may transfer these Terms to that operator, and your rights stay the same. You may not
-            pass your place on the waitlist to someone else.
+            pass your place on the casting list to someone else.
           </p>
         </LegalSection>
 

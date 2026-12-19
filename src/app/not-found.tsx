@@ -23,8 +23,8 @@ export default function NotFound() {
           <span className="visually-hidden">Page not found</span>
         </h1>
         <p className="not-found-text">
-          This page doesn&apos;t exist. The link may be old or mistyped. The waitlist is on the
-          home page, and that is where everything starts.
+          This page doesn&apos;t exist. The link may be old or mistyped. Everything starts on the
+          home page.
         </p>
         <PillLink href={ROUTES.home}>Go back home</PillLink>
       </section>
