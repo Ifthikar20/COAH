@@ -1,4 +1,4 @@
-import { clientIp, guarded, readFields, redirectTo } from "@/lib/http";
+import { clientIp, guarded, isCrossSite, readFields, redirectTo } from "@/lib/http";
 import { ROUTES } from "@/lib/waitlist/contract";
 import { getWaitlistService } from "@/lib/waitlist/service";
 
@@ -11,6 +11,9 @@ export async function POST(request: Request): Promise<Response> {
   return guarded(
     "api/preferences/link",
     async () => {
+      // Another site's page must not be able to make us email people.
+      if (isCrossSite(request)) return redirectTo(ROUTES.preferences, { state: "invalid" });
+
       const fields = await readFields(request);
       const service = await getWaitlistService();
       const result = await service.requestManageLink({

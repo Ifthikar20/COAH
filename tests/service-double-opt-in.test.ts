@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { CONSENT_VERSION, consent, retention } from "@/content/legal";
+import { CONSENT_VERSION, consent, legalDocuments, retention } from "@/content/legal";
 import type { Db } from "@/lib/db";
 import { confirmationEmail, welcomeEmail } from "@/lib/email/templates";
 import type { ConfirmationEmailInput, OutgoingEmail } from "@/lib/email/types";
@@ -152,6 +152,8 @@ describe("sign-up with double opt-in", () => {
       waitlist: true,
       newsletter: true,
       termsAccepted: true,
+      termsVersion: legalDocuments.termsLastUpdated,
+      privacyVersion: legalDocuments.privacyLastUpdated,
       wording: {
         waitlist: consent.waitlist,
         newsletter: consent.newsletter,
@@ -185,7 +187,7 @@ describe("sign-up with double opt-in", () => {
     expect(userAgent.startsWith("badagent x")).toBe(true);
   });
 
-  it("lets the latest request win while an address is still pending", async () => {
+  it("records each request while an address is still pending, each email confirming its own choice", async () => {
     const { service, sender, clock } = createTestService(db);
     await service.signup(signupInput({ newsletter: true, source: "home" }));
     const first = await getByEmail(db, EMAIL);
@@ -206,47 +208,73 @@ describe("sign-up with double opt-in", () => {
     ]);
     expect(sender.sent.map((message) => message.category)).toEqual(["confirm", "confirm"]);
 
-    // Confirming through either email applies the latest choice.
+    // Both emails work, and each confirms what it described: the first one
+    // asked about the newsletter, so it confirms the newsletter.
+    expect(await service.inspectConfirmToken(tokenFrom(sender.sent[0], "confirm"))).toMatchObject({
+      state: "valid",
+      newsletter: true,
+    });
+    expect(await service.inspectConfirmToken(tokenFrom(sender.sent[1], "confirm"))).toMatchObject({
+      state: "valid",
+      newsletter: false,
+    });
     await service.confirm(tokenFrom(sender.sent[0], "confirm"));
-    expect(await getByEmail(db, EMAIL)).toMatchObject({ status: "active", newsletter: false });
+    expect(await getByEmail(db, EMAIL)).toMatchObject({ status: "active", newsletter: true });
   });
 
-  it("keeps an unsubscribed address unsubscribed until it confirms again", async () => {
+  it("never lets a later request change what an earlier email confirms", async () => {
+    const { service, sender, clock } = createTestService(db);
+    // The owner asks for the waitlist only...
+    await service.signup(signupInput({ newsletter: false }));
+    clock.advance(2 * MINUTE);
+    // ...and somebody else submits the same address with the newsletter ticked.
+    await service.signup(signupInput({ newsletter: true, ip: "198.51.100.200", userAgent: "other" }));
+
+    const ownersLink = tokenFrom(sender.sent[0], "confirm");
+    expect(sender.sent[0].text).not.toMatch(/newsletter/i);
+    clock.advance(MINUTE);
+    expect(await service.inspectConfirmToken(ownersLink)).toMatchObject({ newsletter: false });
+    expect(await service.confirm(ownersLink)).toEqual({ state: "confirmed" });
+    expect(await getByEmail(db, EMAIL)).toMatchObject({ status: "active", newsletter: false });
+    expect((await eventsFor(db, EMAIL)).at(-1)).toMatchObject({
+      type: "confirmed",
+      detail: expect.objectContaining({ newsletter: false }),
+    });
+
+    // The reverse: the owner asked for the newsletter, a stranger unticks it.
+    await resetDb(db);
+    sender.sent.length = 0;
+    await service.signup(signupInput({ newsletter: true }));
+    clock.advance(2 * MINUTE);
+    await service.signup(signupInput({ newsletter: false, ip: "198.51.100.200" }));
+    await service.confirm(tokenFrom(sender.sent[0], "confirm"));
+    expect(await getByEmail(db, EMAIL)).toMatchObject({ status: "active", newsletter: true });
+  });
+
+  it("never emails or changes an unsubscribed address from the sign-up form", async () => {
     const fixture = createTestService(db);
     const { service, sender, clock } = fixture;
     await confirmedSubscriber(fixture, { newsletter: true });
     const { id } = await getByEmail(db, EMAIL);
     await service.unsubscribeAll(tokens.signManage(id), "link");
-    const unsubscribedAt = clock.now();
+    const before = await getByEmail(db, EMAIL);
+    const eventsBefore = await eventsFor(db, EMAIL);
     sender.sent.length = 0;
 
-    clock.advance(DAY);
-    const result = await service.signup(signupInput({ newsletter: true }));
+    // However often, and from wherever, the address is typed in again...
+    for (let day = 1; day <= 7; day += 1) {
+      clock.advance(DAY);
+      const result = await service.signup(
+        signupInput({ newsletter: true, ip: `198.51.100.${day}` }),
+      );
+      // ...the answer is the usual one...
+      expect(result).toEqual({ kind: "confirmation_sent" });
+    }
 
-    expect(result).toEqual({ kind: "confirmation_sent" });
-    expect(await getByEmail(db, EMAIL)).toMatchObject({
-      status: "unsubscribed",
-      waitlist: false,
-      newsletter: false,
-      pending_newsletter: true,
-      unsubscribed_at: unsubscribedAt,
-    });
-    expect((await eventsFor(db, EMAIL)).at(-1)?.type).toBe("resubscribe_requested");
-    expect(sender.sent.map((message) => message.category)).toEqual(["confirm"]);
-
-    clock.advance(MINUTE);
-    expect(await service.confirm(tokenFrom(sender.sent[0], "confirm"))).toEqual({
-      state: "confirmed",
-    });
-    expect(await getByEmail(db, EMAIL)).toMatchObject({
-      status: "active",
-      verified: true,
-      waitlist: true,
-      newsletter: true,
-      unsubscribed_at: null,
-    });
-    // Coming back is joining again, so they are welcomed again.
-    expect(sender.sent.map((message) => message.category)).toEqual(["confirm", "welcome"]);
+    // ...and nothing is sent or written: they said stop.
+    expect(sender.sent).toHaveLength(0);
+    expect(await getByEmail(db, EMAIL)).toEqual(before);
+    expect(await eventsFor(db, EMAIL)).toEqual(eventsBefore);
   });
 
   it("asks an unverified subscriber to verify, keeping the newsletter they already have", async () => {
@@ -479,18 +507,17 @@ describe("sign-up with double opt-in", () => {
     expect(sender.sent.map((message) => message.category)).toEqual(["already_subscribed"]);
   });
 
-  it("does not tell a past subscriber that their address will be deleted if they ignore the email", async () => {
-    const fixture = createTestService(db);
-    const { service, sender, clock } = fixture;
-    await confirmedSubscriber(fixture);
+  it("does not tell an unverified subscriber that their address will be deleted if they ignore the email", async () => {
+    // Added while no email could be sent (single opt-in).
+    const direct = createTestService(db, { emails: false });
+    await direct.service.signup(signupInput());
     const { id } = await getByEmail(db, EMAIL);
-    await service.unsubscribeAll(tokens.signManage(id), "link");
-    sender.sent.length = 0;
+    const { service, sender, clock } = createTestService(db);
     clock.advance(DAY);
 
     await service.signup(signupInput());
 
-    // Their opt-out stays on record whatever they do with this email.
+    // Their membership stays on record whatever they do with this email.
     const [message] = sender.sent;
     const expected = confirmationEmail({
       confirmUrl: `${SITE_URL}/confirm?token=${encodeURIComponent(tokenFrom(message, "confirm"))}`,
@@ -508,7 +535,7 @@ describe("sign-up with double opt-in", () => {
 
     clock.advance(retention.unconfirmedDays * DAY + DAY);
     await service.purgeStale();
-    expect(await getByEmail(db, EMAIL)).toMatchObject({ status: "unsubscribed" });
+    expect(await getByEmail(db, EMAIL)).toMatchObject({ status: "active", verified: false });
   });
 
   it("answers the same for a new address and for one that is already on the list", async () => {
@@ -532,9 +559,9 @@ describe("sign-up with double opt-in", () => {
 
     expect(results).toEqual(Array.from({ length: 8 }, () => ({ kind: "confirmation_sent" })));
     expect(await countRows(db, "coah_subscribers")).toBe(1);
-    expect(await eventsFor(db, EMAIL)).toHaveLength(8);
-    // All but the first are inside the one-minute gap, so only one email goes out,
-    // and its link works.
+    // All but the first are inside the one-minute gap, so only one email goes
+    // out, only that request is recorded, and its link works.
+    expect(await eventsFor(db, EMAIL)).toHaveLength(1);
     expect(sender.sent).toHaveLength(1);
     expect(await service.confirm(tokenFrom(sender.sent[0], "confirm"))).toEqual({
       state: "confirmed",
@@ -762,8 +789,9 @@ describe("email throttle per address", () => {
       kind: "confirmation_sent",
     });
     expect(sender.sent).toHaveLength(1);
-    // The request itself is still recorded.
-    expect(await getByEmail(db, EMAIL)).toMatchObject({ pending_newsletter: true });
+    // Nothing is sent, so nothing is written: the first request stands.
+    expect(await getByEmail(db, EMAIL)).toMatchObject({ pending_newsletter: false });
+    expect(await eventsFor(db, EMAIL)).toHaveLength(1);
 
     clock.advance(SECOND);
     await service.signup(signupInput({ ip: "203.0.113.3" }));

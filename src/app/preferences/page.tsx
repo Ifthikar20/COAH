@@ -57,7 +57,13 @@ async function resolveView(query: FlowQuery): Promise<PreferencesView> {
         state: "manage",
         token,
         subscription: inspection,
-        notice: state === "saved" || state === "erase_unconfirmed" ? state : null,
+        notice:
+          state === "saved" ||
+          state === "erase_unconfirmed" ||
+          state === "terms_required" ||
+          state === "stale"
+            ? state
+            : null,
       };
     }
   }

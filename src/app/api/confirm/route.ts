@@ -1,4 +1,4 @@
-import { guarded, readFields, redirectTo } from "@/lib/http";
+import { guarded, readFields, redirectTo, requestContext } from "@/lib/http";
 import { ROUTES } from "@/lib/waitlist/contract";
 import { getWaitlistService } from "@/lib/waitlist/service";
 
@@ -13,7 +13,7 @@ export async function POST(request: Request): Promise<Response> {
     async () => {
       const fields = await readFields(request);
       const service = await getWaitlistService();
-      const { state } = await service.confirm(fields.token);
+      const { state } = await service.confirm(fields.token, requestContext(request));
       return redirectTo(ROUTES.confirm, { state });
     },
     (state) => redirectTo(ROUTES.confirm, { state }),

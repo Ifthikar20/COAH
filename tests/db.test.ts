@@ -2,7 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { createPgDb, ensureSchema, getDb, NotConfiguredError, type Db } from "@/lib/db";
+import { createPgDb, createPgliteDb, ensureSchema, getDb, NotConfiguredError, type Db } from "@/lib/db";
 import { isNotConfiguredError } from "@/lib/errors";
 import { getAppSecret } from "@/lib/secret";
 import { openTestDb, resetDb, type TestDb } from "./helpers/db";
@@ -103,6 +103,37 @@ describe("Db", () => {
 });
 
 describe("schema", () => {
+  it("adds the beehiiv columns to a database created before them, keeping its rows", async () => {
+    const old = await createPgliteDb();
+    try {
+      await old.query(`create table coah_subscribers (
+        id uuid primary key, email text not null, status text not null, verified boolean not null default false,
+        waitlist boolean not null default false, newsletter boolean not null default false,
+        consent_version text not null, source text, pending_newsletter boolean, pending_consent_version text,
+        confirm_nonce text, confirm_requested_at timestamptz, email_sends_window_start timestamptz,
+        email_sends_in_window integer not null default 0, last_email_sent_at timestamptz,
+        created_at timestamptz not null, updated_at timestamptz not null, confirmed_at timestamptz,
+        unsubscribed_at timestamptz, constraint coah_subscribers_email_key unique (email))`);
+      await old.query(
+        `insert into coah_subscribers (id, email, status, consent_version, created_at, updated_at)
+         values ('00000000-0000-4000-8000-000000000001', 'old@example.com', 'active', 'v1', now(), now())`,
+      );
+
+      await ensureSchema(old);
+
+      expect(
+        await old.query(`select email, beehiiv_state, beehiiv_subscription_id, beehiiv_synced_at from coah_subscribers`),
+      ).toEqual([
+        { email: "old@example.com", beehiiv_state: "none", beehiiv_subscription_id: null, beehiiv_synced_at: null },
+      ]);
+      await expect(
+        old.query(`update coah_subscribers set beehiiv_state = 'maybe'`),
+      ).rejects.toThrow();
+    } finally {
+      await old.close();
+    }
+  });
+
   it("creates every table", async () => {
     const tables = await db.query<{ table_name: string }>(
       `select table_name from information_schema.tables
@@ -110,10 +141,12 @@ describe("schema", () => {
        order by table_name`,
     );
     expect(tables.map((table) => table.table_name)).toEqual([
+      "coah_beehiiv_jobs",
       "coah_consent_events",
       "coah_meta",
       "coah_rate_limits",
       "coah_subscribers",
+      "coah_webhook_deliveries",
     ]);
   });
 

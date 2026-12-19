@@ -4,6 +4,7 @@ import { NotConfiguredError } from "@/lib/errors";
 import {
   clientIp,
   guarded,
+  isCrossSite,
   json,
   readBody,
   readFields,
@@ -47,6 +48,56 @@ describe("clientIp", () => {
     expect(clientIp(withHeaders({ "x-forwarded-for": "unknown" }))).toBeNull();
     expect(clientIp(withHeaders({ "x-forwarded-for": "203.0.113.7:4711" }))).toBeNull();
     expect(clientIp(withHeaders({ "x-forwarded-for": "<script>, 203.0.113.7" }))).toBeNull();
+  });
+});
+
+describe("clientIp behind proxies that append (TRUSTED_PROXY_HOPS)", () => {
+  it("takes the address the outermost trusted proxy saw, whatever the client claims", () => {
+    // The client claimed 192.0.2.1; one proxy appended the address it saw.
+    const oneHop = withHeaders({ "x-forwarded-for": "192.0.2.1, 203.0.113.7" });
+    expect(clientIp(oneHop, 1)).toBe("203.0.113.7");
+    // Two proxies: the second one saw the first, the first saw the client.
+    const twoHops = withHeaders({ "x-forwarded-for": "192.0.2.1, 203.0.113.7, 10.0.0.1" });
+    expect(clientIp(twoHops, 2)).toBe("203.0.113.7");
+  });
+
+  it("ignores X-Real-IP, which the client could have sent itself", () => {
+    expect(clientIp(withHeaders({ "x-real-ip": "192.0.2.1" }), 1)).toBeNull();
+  });
+
+  it("takes the first entry when there are fewer entries than proxies", () => {
+    expect(clientIp(withHeaders({ "x-forwarded-for": "203.0.113.7" }), 2)).toBe("203.0.113.7");
+  });
+
+  it("is read from TRUSTED_PROXY_HOPS", () => {
+    vi.stubEnv("TRUSTED_PROXY_HOPS", "1");
+    expect(clientIp(withHeaders({ "x-forwarded-for": "192.0.2.1, 203.0.113.7" }))).toBe("203.0.113.7");
+    vi.stubEnv("TRUSTED_PROXY_HOPS", "");
+    expect(clientIp(withHeaders({ "x-forwarded-for": "192.0.2.1, 203.0.113.7" }))).toBe("192.0.2.1");
+  });
+});
+
+describe("isCrossSite", () => {
+  const post = (headers: Record<string, string>): Request =>
+    new Request(URL_BASE, { method: "POST", headers });
+
+  it("spots a browser's post from another site", () => {
+    expect(isCrossSite(post({ "sec-fetch-site": "cross-site" }))).toBe(true);
+    expect(isCrossSite(post({ origin: "https://evil.example" }))).toBe(true);
+    expect(isCrossSite(post({ origin: "https://coah.test.evil.example" }))).toBe(true);
+  });
+
+  it("lets our own pages, scripts without the headers, and Origin null through", () => {
+    expect(isCrossSite(post({}))).toBe(false);
+    expect(isCrossSite(post({ origin: "https://coah.test", "sec-fetch-site": "same-origin" }))).toBe(false);
+    expect(isCrossSite(post({ origin: "null" }))).toBe(false);
+    expect(isCrossSite(post({ "sec-fetch-site": "same-site" }))).toBe(false);
+    expect(isCrossSite(post({ "sec-fetch-site": "none" }))).toBe(false);
+  });
+
+  it("accepts the site's public address when the request arrived under another host name", () => {
+    vi.stubEnv("NEXT_PUBLIC_SITE_URL", "https://coreofahuman.example");
+    expect(isCrossSite(post({ origin: "https://coreofahuman.example" }))).toBe(false);
   });
 });
 

@@ -1,4 +1,4 @@
-import type { SubscriberStatus } from "./store";
+import type { BeehiivState, SubscriberStatus } from "./store";
 
 /** One line of the owner's export. Timestamps are ISO 8601 in UTC. */
 export type SubscriberExportRow = {
@@ -12,6 +12,8 @@ export type SubscriberExportRow = {
   created_at: string;
   confirmed_at: string | null;
   unsubscribed_at: string | null;
+  /** What we believe beehiiv holds for the address: none, subscribed or unsubscribed. */
+  beehiiv_state: BeehiivState;
   /** Personal links, so every email sent from another tool can still carry a working opt-out. */
   manage_url: string;
   unsubscribe_url: string;
@@ -28,6 +30,7 @@ const COLUMNS = [
   "created_at",
   "confirmed_at",
   "unsubscribed_at",
+  "beehiiv_state",
   "manage_url",
   "unsubscribe_url",
 ] as const satisfies readonly (keyof SubscriberExportRow)[];

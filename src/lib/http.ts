@@ -1,5 +1,6 @@
 import "server-only";
 import { isIP } from "node:net";
+import { getConfig } from "@/lib/config";
 import { isNotConfiguredError } from "@/lib/errors";
 import { logUnexpected } from "@/lib/log";
 import { MAX_TOKEN_LENGTH } from "@/lib/tokens";
@@ -19,24 +20,57 @@ const FORM_TYPE = "application/x-www-form-urlencoded";
 const MULTIPART_TYPE = "multipart/form-data";
 
 /**
- * The client's address as reported by the proxy in front of the app: the
- * first hop of X-Forwarded-For, then X-Real-IP.
+ * The client's address as reported by the proxy in front of the app.
  *
- * This is only as trustworthy as that proxy. One that overwrites the header
- * with the address it saw (Vercel does) gives the real client. One that
- * appends to whatever the client sent lets a client pick its own "address",
- * and with it its own rate-limit bucket.
+ * By default: the first entry of X-Forwarded-For, then X-Real-IP. That is
+ * right behind a proxy that overwrites the header with the address it saw, as
+ * Vercel does. Behind proxies that append to whatever the client sent (nginx
+ * with $proxy_add_x_forwarded_for, most load balancers), the first entry is
+ * the client's own claim, so set TRUSTED_PROXY_HOPS to the number of those
+ * proxies: the address is then the entry that many places from the right,
+ * the one the outermost of them saw, and X-Real-IP is ignored.
+ *
+ * A server that clients reach directly, with no proxy, cannot tell a real
+ * address from a claimed one; see the README ("Abuse limits").
  */
-export function clientIp(request: Request): string | null {
-  const candidates = [
-    request.headers.get("x-forwarded-for")?.split(",")[0],
-    request.headers.get("x-real-ip"),
-  ];
+export function clientIp(
+  request: Request,
+  trustedProxyHops: number | null = getConfig().trustedProxyHops,
+): string | null {
+  const forwarded = request.headers.get("x-forwarded-for")?.split(",") ?? [];
+  const candidates = trustedProxyHops
+    ? [forwarded[Math.max(0, forwarded.length - trustedProxyHops)]]
+    : [forwarded[0], request.headers.get("x-real-ip")];
   for (const candidate of candidates) {
     const ip = candidate?.trim();
     if (ip && isIP(ip) !== 0) return ip;
   }
   return null;
+}
+
+/** What the consent record keeps about where a request came from (the service hashes the address). */
+export function requestContext(request: Request): { ip: string | null; userAgent: string | null } {
+  return { ip: clientIp(request), userAgent: request.headers.get("user-agent") };
+}
+
+/**
+ * True for a request a browser sent from a page on another site, such as a
+ * form elsewhere that posts to ours. Only an explicit sign counts: the
+ * browser's Sec-Fetch-Site "cross-site", or an Origin whose host is neither
+ * this request's host nor the site's public address. A missing header or
+ * Origin "null" (sent by our own pages that use Referrer-Policy: no-referrer)
+ * is not one, so scripts and old browsers are not turned away here; the rate
+ * limits deal with those.
+ */
+export function isCrossSite(request: Request): boolean {
+  if (request.headers.get("sec-fetch-site") === "cross-site") return true;
+  const origin = request.headers.get("origin");
+  if (!origin || origin === "null" || !URL.canParse(origin)) return false;
+  const host = new URL(origin).host;
+  const ours = [new URL(request.url).host, request.headers.get("host")];
+  const siteUrl = getConfig().siteUrl;
+  if (URL.canParse(siteUrl)) ours.push(new URL(siteUrl).host);
+  return !ours.includes(host);
 }
 
 function mediaType(request: Request): string {
@@ -82,6 +116,15 @@ async function readCapped(
     chunks.push(value);
   }
   return Buffer.concat(chunks);
+}
+
+/**
+ * The body exactly as sent, for callers that must check a signature over the
+ * raw bytes (webhooks). Null when it is larger than `maxBytes`.
+ */
+export async function readRawBody(request: Request, maxBytes: number): Promise<Buffer | null> {
+  const bytes = await readCapped(request, maxBytes);
+  return bytes ? Buffer.from(bytes) : null;
 }
 
 /** Text fields only (uploads are ignored). When a name is repeated, the first value counts. */

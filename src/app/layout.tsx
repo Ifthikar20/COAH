@@ -8,6 +8,7 @@ import "./styles/motion.css";
 import "./styles/chrome.css";
 import "./styles/home.css";
 import "./styles/pages.css";
+import "./styles/flows.css";
 
 /*
  * Inter Variable (weight and optical-size axes), self-hosted from ./fonts under the
@@ -107,7 +108,9 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
+    // The motion runtime and lenis mark <html> after hydration (data-m-nav, class "lenis").
     <html
+      suppressHydrationWarning
       lang={site.locale}
       className={`${interLatin.variable} ${interLatinExt.variable} ${plexMono.variable}`}
     >

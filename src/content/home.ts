@@ -51,7 +51,7 @@ export const home = {
     {
       figure: "Next",
       title: "What happens after you join",
-      text: `We send a link to the address you entered. Open it within ${retention.confirmationLinkDays} days to confirm your place. Then it goes quiet: the next email is your invitation when Core of a Human opens. If you also asked for the newsletter, it arrives once it starts.`,
+      text: `We send a link to the address you entered. Open it within ${retention.confirmationLinkDays} days to confirm your place, and we send a short receipt of what you signed up for. Then it goes quiet: apart from anything you ask us for, the next email is your invitation when Core of a Human opens. If you also asked for the newsletter, it arrives once it starts.`,
     },
     {
       figure: "Never",
@@ -96,7 +96,7 @@ export const home = {
       {
         question: "Which emails will I get?",
         answer: [
-          "If you only join the waitlist: the confirmation email, and an invitation when we open. Nothing else.",
+          "If you only join the waitlist: the confirmation email, a short receipt once you've confirmed, and an invitation when we open. Besides those, we only answer what is done with your address on this site: a note if it is entered in the sign-up form again, and a link to your email preferences when one is asked for. Nothing else.",
           "If you also tick the newsletter box: the newsletter, once it starts. It will carry stories, community news and updates on what we launch. It hasn't started, and we haven't decided how often it will go out.",
         ],
       },
@@ -155,7 +155,7 @@ export const signupCard = {
     heading: "Check your inbox",
     /** The address the visitor typed goes between `before` and `after`. */
     before: "If ",
-    after: ` can receive mail, we've sent it a link to confirm. The link works for ${retention.confirmationLinkDays} days. Until you confirm, you're not on the list and we won't email you again.`,
+    after: ` can receive mail, isn't on the list yet and hasn't unsubscribed, we've sent it a link to confirm. The link works for ${retention.confirmationLinkDays} days. Nothing changes until you confirm.`,
   },
   joined: {
     label: "All set",

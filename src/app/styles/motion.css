@@ -10,9 +10,12 @@
  * - Nothing is hidden unless motion is allowed: every hidden start state sits
  *   inside `prefers-reduced-motion: no-preference`.
  * - Nothing stays hidden if JavaScript never arrives: a start state that waits
- *   for the runtime is a paused CSS animation that lets go by itself after
- *   `--m-failsafe`. With JavaScript switched off, <MotionRuntime> prints a
- *   <noscript> style that shows everything at once.
+ *   for the runtime is a delayed CSS animation (`m-hold`) that lets go by
+ *   itself after `--m-failsafe`. The runtime replaces it with its own Web
+ *   Animations API animation (it never sets attributes or inline styles on
+ *   React's elements, so hydration never sees a difference). With JavaScript
+ *   switched off, <MotionRuntime> prints a <noscript> style that shows
+ *   everything at once.
  * - Animations fill `backwards` only, so nothing is left on an element once
  *   its entrance has finished.
  *
@@ -182,7 +185,10 @@ html[data-m-nav] {
   }
 }
 
-/* Holds a start state until the runtime takes over, or until the failsafe delay has passed. */
+/*
+ * Holds a start state until the runtime takes over (it cancels these by name,
+ * see HOLDS in engine.ts), or until the failsafe delay has passed.
+ */
 @keyframes m-hold {
   from {
     opacity: 0.001;
@@ -378,15 +384,11 @@ html[data-m-nav] {
   }
 
   /*
-   * Intro sentence, line by line: the runtime groups the words by rendered
-   * line (--m-line) and then sets data-m-in. Until then the words wait.
+   * Intro sentence, line by line: the words wait here until the runtime has
+   * grouped them by rendered line and plays them, 200ms a line (--ease-std).
    */
-  .m-lines:not([data-m-in]) > .m-w {
+  .m-lines > .m-w {
     animation: m-hold 1ms linear var(--m-failsafe) backwards;
-  }
-
-  .m-lines[data-m-in="1"] > .m-w {
-    animation: m-token-in var(--dur-load) var(--ease-std) calc(var(--m-line, 0) * var(--stagger-word)) backwards;
   }
 
   /* One block that rises as a whole (short titles of utility pages). Pure CSS. */
@@ -397,62 +399,44 @@ html[data-m-nav] {
 
 /* --------------------------------------------------- 5. In-view fade and rise */
 
+/*
+ * Waiting for the runtime: hidden, but only for as long as the failsafe allows.
+ * The runtime then holds the element in its start state (translateY 40px,
+ * transparent) until half of it is in view, and plays the rise: --dur-in-view
+ * on --ease-std (--ease-team for `data-ease="heavy"`), after --delay-in-view
+ * plus the element's own --m-delay.
+ */
 @media (prefers-reduced-motion: no-preference) {
-  /* Waiting for the runtime: hidden, but only for as long as the failsafe allows. */
-  .m-rise:not([data-m-in]),
-  .m-blur:not([data-m-in]) {
+  .m-rise,
+  .m-blur {
     animation: m-hold 1ms linear var(--m-failsafe) backwards;
-  }
-
-  /* The runtime is watching: hidden until half of the element is in view. */
-  .m-rise[data-m-armed]:not([data-m-in]),
-  .m-blur[data-m-armed]:not([data-m-in]) {
-    opacity: 0.001;
-    transform: translateY(var(--rise-block));
-    animation: none;
-  }
-
-  .m-rise[data-m-in="1"] {
-    animation: m-rise-in var(--dur-in-view) var(--m-rise-ease, var(--ease-std))
-      calc(var(--delay-in-view) + var(--m-delay, 0ms)) backwards;
-  }
-
-  .m-rise[data-m-in="1"][data-ease="heavy"] {
-    --m-rise-ease: var(--ease-team);
   }
 }
 
 /* ------------------------------------------------------------ 6. Blur-in rows */
 
-/* A transform needs a box: an inline wrapper becomes an inline block. */
+/*
+ * Held like the rise above; in view, the row springs up 40px (--spring-soft,
+ * 380ms) while its words sharpen in from blur(10px), 50ms apart (--dur-load,
+ * --ease-std). A transform needs a box: an inline wrapper becomes an inline block.
+ */
 span.m-blur {
   display: inline-block;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  /* The row springs up 40px while its words sharpen in, 50ms apart. */
-  .m-blur[data-m-in="1"] {
-    animation: m-rise-in var(--transition-spring-soft) backwards;
-  }
-
-  .m-blur[data-m-in="1"] > .m-w {
-    animation: m-blur-in var(--dur-load) var(--ease-std) calc(var(--i) * var(--stagger-blur)) backwards;
-  }
 }
 
 /* ------------------------------------------------------- 7. Scrubbed statement */
 
 /*
- * <ScrubText>: the runtime writes each character's opacity as the block moves
- * from 80% to 30% of the window height. Without it every character is at full
- * strength.
+ * <ScrubText>: the runtime scrubs each character from the resting strength to
+ * full as the block moves from 80% to 30% of the window height. Without it
+ * every character is at full strength.
  */
 :where(.m-scrub) {
   position: relative;
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .m-scrub:not([data-m-armed]) .m-c {
+  .m-scrub .m-c {
     animation: m-hold-dim 1ms linear var(--m-failsafe) backwards;
   }
 }
@@ -460,19 +444,17 @@ span.m-blur {
 /* ----------------------------------------------------------- 8. Scrubbed panel */
 
 /*
- * <ScrubPanel>: the runtime writes --m-p (0 when the panel's top edge is at the
- * bottom of the window, 1 when it reaches the top). The panel's own colour is
- * painted on a tile behind the content, and that tile scales 0.2 to 1 and fades
- * 0.5 to 1; the first child comes down 100px into place, the last one comes up.
- * Without the runtime --m-p is 1: the finished state.
+ * <ScrubPanel>: the panel's colour (--m-panel-bg) is painted on a tile behind
+ * the content. While the panel travels from the bottom of the window to the
+ * top, the runtime scrubs the tile from scale 0.2 and half strength to full,
+ * and the content from 100px lower into place (the reference's closing panel,
+ * which also has an image between its headline and its button). Without the
+ * runtime the tile is simply full size.
  */
 :where(.m-panel) {
   position: relative;
   isolation: isolate;
-}
-
-.m-panel {
-  --m-p: 1;
+  background-color: var(--m-panel-bg, transparent);
 }
 
 .m-panel-tile {
@@ -480,12 +462,11 @@ span.m-blur {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  /* The colour moves to the tile (the runtime copies it into --m-panel-bg). */
-  .m-panel[data-m-armed] {
-    background-color: transparent !important;
+  .m-panel {
+    background-color: transparent;
   }
 
-  .m-panel[data-m-armed] > .m-panel-tile {
+  .m-panel > .m-panel-tile {
     position: absolute;
     inset: 0;
     z-index: -1;
@@ -493,28 +474,6 @@ span.m-blur {
     border-radius: inherit;
     background: var(--m-panel-bg, transparent);
     pointer-events: none;
-  }
-
-  .m-panel[data-m-armed] > .m-panel-tile,
-  .m-panel[data-m-armed] [data-m-part="tile"] {
-    opacity: calc(0.5 + 0.5 * var(--m-p));
-    transform: scale(calc(0.2 + 0.8 * var(--m-p)));
-  }
-
-  .m-panel[data-m-armed] > .m-panel-tile + :not([data-m-part]),
-  .m-panel[data-m-armed] [data-m-part="from-above"] {
-    transform: translateY(calc((1 - var(--m-p)) * -100px));
-  }
-
-  .m-panel[data-m-armed] > :last-child:not([data-m-part], .m-panel-tile),
-  .m-panel[data-m-armed] [data-m-part="from-below"] {
-    transform: translateY(calc((1 - var(--m-p)) * 100px));
-  }
-
-  /* Only while the panel is on its way: keep the moving parts on their own layers. */
-  .m-panel[data-m-moving] > *,
-  .m-panel[data-m-moving] [data-m-part] {
-    will-change: transform;
   }
 }
 
@@ -591,6 +550,10 @@ html.lenis {
   }
 
   .m-panel {
-    --m-p: 1 !important;
+    background-color: var(--m-panel-bg, transparent) !important;
+  }
+
+  .m-panel-tile {
+    display: none !important;
   }
 }

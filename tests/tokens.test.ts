@@ -9,7 +9,12 @@ const SUBSCRIBER = "0b0e7f3e-5a0a-4d59-9d0f-3d6f5f0f6a11";
 const tokens = createTokens(SECRET);
 
 const inAnHour = new Date(NOW.getTime() + 60 * 60 * 1000);
-const confirmToken = tokens.signConfirm({ subscriberId: SUBSCRIBER, nonce: "nonce-1", expiresAt: inAnHour });
+const confirmToken = tokens.signConfirm({
+  subscriberId: SUBSCRIBER,
+  nonce: "nonce-1",
+  newsletter: true,
+  expiresAt: inAnHour,
+});
 const manageToken = tokens.signManage(SUBSCRIBER);
 
 const decode = (part: string): unknown => JSON.parse(Buffer.from(part, "base64url").toString("utf8"));
@@ -21,6 +26,7 @@ describe("confirmation tokens", () => {
       ok: true,
       subscriberId: SUBSCRIBER,
       nonce: "nonce-1",
+      newsletter: true,
     });
   });
 
@@ -31,6 +37,7 @@ describe("confirmation tokens", () => {
       p: "confirm",
       sid: SUBSCRIBER,
       n: "nonce-1",
+      nl: true,
       exp: Math.floor(inAnHour.getTime() / 1000),
     });
     expect(parts[1]).toMatch(/^[A-Za-z0-9_-]{43}$/);
@@ -54,9 +61,12 @@ describe("confirmation tokens", () => {
 
     const laterExpiry = `${encode({ ...payload, exp: (payload.exp as number) + 3600 })}.${signature}`;
     const otherPerson = `${encode({ ...payload, sid: "11111111-1111-4111-8111-111111111111" })}.${signature}`;
+    // What the email described is part of the signed payload, so it cannot be switched.
+    const otherChoice = `${encode({ ...payload, nl: false })}.${signature}`;
 
     expect(tokens.verifyConfirm(laterExpiry, NOW)).toEqual({ ok: false, reason: "invalid" });
     expect(tokens.verifyConfirm(otherPerson, NOW)).toEqual({ ok: false, reason: "invalid" });
+    expect(tokens.verifyConfirm(otherChoice, NOW)).toEqual({ ok: false, reason: "invalid" });
   });
 
   it("are rejected when the signature was changed, even by one character", () => {
@@ -76,6 +86,7 @@ describe("confirmation tokens", () => {
     const foreign = createTokens("a-different-secret-that-is-long-enough-1").signConfirm({
       subscriberId: SUBSCRIBER,
       nonce: "nonce-1",
+      newsletter: true,
       expiresAt: inAnHour,
     });
     expect(tokens.verifyConfirm(foreign, NOW)).toEqual({ ok: false, reason: "invalid" });
@@ -129,6 +140,22 @@ describe("token purposes", () => {
       ok: false,
       reason: "invalid",
     });
+    // A confirm token must say which newsletter choice it confirms.
+    const exp = Math.floor(inAnHour.getTime() / 1000);
+    expect(tokens.verifyConfirm(sign({ p: "confirm", sid: SUBSCRIBER, n: "x", exp }), NOW)).toEqual({
+      ok: false,
+      reason: "invalid",
+    });
+    expect(tokens.verifyConfirm(sign({ p: "confirm", sid: SUBSCRIBER, n: "x", nl: "yes", exp }), NOW)).toEqual({
+      ok: false,
+      reason: "invalid",
+    });
+    expect(tokens.verifyConfirm(sign({ p: "confirm", sid: SUBSCRIBER, n: "x", nl: false, exp }), NOW)).toEqual({
+      ok: true,
+      subscriberId: SUBSCRIBER,
+      nonce: "x",
+      newsletter: false,
+    });
   });
 });
 
@@ -164,6 +191,7 @@ describe("malformed input", () => {
     const oversized = tokens.signConfirm({
       subscriberId: SUBSCRIBER,
       nonce: "n".repeat(MAX_TOKEN_LENGTH),
+      newsletter: false,
       expiresAt: inAnHour,
     });
     expect(oversized.length).toBeGreaterThan(MAX_TOKEN_LENGTH);

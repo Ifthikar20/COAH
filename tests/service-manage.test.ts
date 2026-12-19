@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { CONSENT_VERSION, consent, legalDocuments, preferenceWording } from "@/content/legal";
 import type { Db } from "@/lib/db";
 import { manageLinkEmail } from "@/lib/email/templates";
 import { openTestDb, resetDb, type TestDb } from "./helpers/db";
@@ -100,7 +101,9 @@ describe("manage links", () => {
     expect(await fixture.service.updatePreferences(token, { waitlist: true, newsletter: true })).toEqual(
       { state: "invalid" },
     );
-    expect(await fixture.service.erase(token)).toEqual({ state: "invalid" });
+    // Deleting again (a second press, or the link in an old email) says it is
+    // done, because it is: the data is already gone.
+    expect(await fixture.service.erase(token)).toEqual({ state: "erased" });
     expect(await countRows(db, "coah_subscribers")).toBe(0);
   });
 
@@ -143,14 +146,24 @@ describe("preferences", () => {
       waitlist: false,
       newsletter: true,
     });
-    expect((await eventsFor(db, EMAIL)).at(-1)).toMatchObject({
+    const event = (await eventsFor(db, EMAIL)).at(-1);
+    expect(event).toMatchObject({
       type: "preferences_updated",
+      // Switching the newsletter on is a fresh consent, to the wording on that page.
+      consent_version: CONSENT_VERSION,
       detail: {
+        method: "preferences_page",
         waitlist: false,
         newsletter: true,
         previous: { status: "active", waitlist: true, newsletter: false },
+        added: { waitlist: false, newsletter: true },
+        wording: { newsletter: preferenceWording(consent.preferences.newsletter) },
+        ipHash: null,
+        userAgent: null,
       },
     });
+    expect(event?.detail.wording).not.toHaveProperty("waitlist");
+    expect(await getByEmail(db, EMAIL)).toMatchObject({ consent_version: CONSENT_VERSION });
     // No email is needed to change your own settings.
     expect(fixture.sender.sent).toHaveLength(0);
   });
@@ -188,15 +201,75 @@ describe("preferences", () => {
     });
   });
 
+  it("records where a change came from, as a hash, never the address itself", async () => {
+    const fixture = createTestService(db);
+    const token = await subscribe(fixture, true);
+
+    await fixture.service.updatePreferences(
+      token,
+      { waitlist: true, newsletter: false },
+      { ip: "198.51.100.23", userAgent: "pref-browser" },
+    );
+
+    const event = (await eventsFor(db, EMAIL)).at(-1);
+    expect(event).toMatchObject({
+      type: "preferences_updated",
+      // Only switching something off: no new consent, so no wording version.
+      consent_version: null,
+      detail: { ipHash: expect.stringMatching(/^[0-9a-f]{32}$/), userAgent: "pref-browser" },
+    });
+    expect(JSON.stringify(event)).not.toContain("198.51.100.23");
+  });
+
+  it("asks someone who is not on the list for the age and Terms statement before they join", async () => {
+    const fixture = createTestService(db);
+    const token = await subscribe(fixture);
+    await fixture.service.unsubscribeAll(token, "link");
+    const before = await getByEmail(db, EMAIL);
+
+    expect(await fixture.service.updatePreferences(token, { waitlist: true, newsletter: true })).toEqual({
+      state: "terms_required",
+    });
+    expect(
+      await fixture.service.updatePreferences(
+        token,
+        { waitlist: true, newsletter: true },
+        { termsAccepted: false },
+      ),
+    ).toEqual({ state: "terms_required" });
+    expect(await getByEmail(db, EMAIL)).toEqual(before);
+  });
+
   it("lets an unsubscribed person come back through their own link", async () => {
     const fixture = createTestService(db);
     const token = await subscribe(fixture);
     await fixture.service.unsubscribeAll(token, "link");
     fixture.clock.advance(DAY);
 
-    expect(await fixture.service.updatePreferences(token, { waitlist: true, newsletter: false })).toEqual(
-      { state: "saved" },
-    );
+    expect(
+      await fixture.service.updatePreferences(
+        token,
+        { waitlist: true, newsletter: false },
+        { termsAccepted: true, ip: "203.0.113.7", userAgent: "vitest" },
+      ),
+    ).toEqual({ state: "saved" });
+    expect((await eventsFor(db, EMAIL)).at(-1)).toMatchObject({
+      type: "preferences_updated",
+      consent_version: CONSENT_VERSION,
+      detail: {
+        method: "preferences_page",
+        added: { waitlist: true, newsletter: false },
+        wording: {
+          waitlist: preferenceWording(consent.preferences.waitlist),
+          terms: consent.terms,
+        },
+        termsAccepted: true,
+        termsVersion: legalDocuments.termsLastUpdated,
+        privacyVersion: legalDocuments.privacyLastUpdated,
+        ipHash: expect.stringMatching(/^[0-9a-f]{32}$/),
+        userAgent: "vitest",
+      },
+    });
 
     expect(await getByEmail(db, EMAIL)).toMatchObject({
       status: "active",
@@ -218,6 +291,7 @@ describe("preferences", () => {
     await service.updatePreferences(tokens.signManage(row.id), { waitlist: true, newsletter: true });
 
     const after = await getByEmail(db, EMAIL);
+    // Already on the list (if unverified), so no Terms statement is needed.
     expect(after).toMatchObject({ status: "active", verified: true, newsletter: true });
     expect(after.confirmed_at).toEqual(clock.now());
   });
@@ -302,25 +376,26 @@ describe("unsubscribe", () => {
     expect(await eventsFor(db, EMAIL)).toEqual(eventsAfterFirst);
   });
 
-  it("cancels a re-subscribe request that had not been confirmed, keeping the first opt-out time", async () => {
+  it("cancels a confirmation that had not been used, so it cannot undo the opt-out", async () => {
     const fixture = createTestService(db);
     const { service, sender, clock } = fixture;
-    const token = await subscribe(fixture);
-    await service.unsubscribeAll(token, "link");
-    const optedOutAt = clock.now();
-
-    clock.advance(DAY);
+    const token = await subscribe(fixture, false);
+    // A request to add the newsletter, waiting for confirmation...
     await service.signup(signupInput({ newsletter: true }));
     const confirmLink = tokenFrom(sender.sent[0], "confirm");
+
     clock.advance(HOUR);
-    expect(await service.unsubscribeAll(token, "link")).toEqual({
+    expect(await service.unsubscribeAll(token, "link", { ip: "203.0.113.7", userAgent: "mail" })).toEqual({
       state: "unsubscribed",
       recordKept: true,
     });
 
     const row = await getByEmail(db, EMAIL);
     expect(row).toMatchObject({ status: "unsubscribed", pending_newsletter: null, confirm_nonce: null });
-    expect(row.unsubscribed_at).toEqual(optedOutAt);
+    expect((await eventsFor(db, EMAIL)).at(-1)).toMatchObject({
+      type: "unsubscribed",
+      detail: { method: "link", ipHash: expect.stringMatching(/^[0-9a-f]{32}$/), userAgent: "mail" },
+    });
     expect(await service.confirm(confirmLink)).toEqual({ state: "invalid" });
   });
 
@@ -530,7 +605,8 @@ describe("requesting a manage link", () => {
     });
     const { service, sender } = fixture;
     await service.signup(signupInput());
-    tasks.length = 0;
+    await service.confirm(tokenFrom(sender.sent[0], "confirm"));
+    for (const task of tasks.splice(0)) await task();
     sender.sent.length = 0;
     fixture.clock.advance(HOUR);
     const before = await getByEmail(db, EMAIL);
@@ -544,6 +620,25 @@ describe("requesting a manage link", () => {
 
     await tasks[0]();
     expect(sender.sent.map((message) => message.category)).toEqual(["manage_link"]);
+  });
+
+  it("sends nothing to an address that was never confirmed, with the same answer", async () => {
+    const { service, sender, clock } = createTestService(db);
+    // Somebody typed the address into the sign-up form; it was never confirmed.
+    await service.signup(signupInput());
+    sender.sent.length = 0;
+    clock.advance(HOUR);
+    const before = await getByEmail(db, EMAIL);
+
+    expect(await service.requestManageLink({ email: EMAIL, ip: "203.0.113.7" })).toEqual({
+      kind: "ok",
+    });
+    expect(await service.requestManageLink({ email: "nobody@example.com", ip: "203.0.113.7" })).toEqual({
+      kind: "ok",
+    });
+    // Until it is confirmed, the address receives confirmation emails and nothing else.
+    expect(sender.sent).toHaveLength(0);
+    expect(await getByEmail(db, EMAIL)).toEqual(before);
   });
 
   it("releases the slot and stays quiet when the email cannot be sent", async () => {

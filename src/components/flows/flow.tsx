@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { TitleReveal } from "@/components/motion";
 import { ButtonLink, Card } from "@/components/primitives";
 import { isTodo, operator } from "@/content/legal";
 import { reusableToken } from "@/lib/http";
@@ -59,11 +60,27 @@ export function tokenHref(route: string, token: string, fragment?: string): stri
   return `${route}?token=${encodeURIComponent(token)}${fragment ? `#${fragment}` : ""}`;
 }
 
-/** The one card of a flow page. Its title is the page's only <h1>. */
-export function FlowCard({ title, children }: { title: string; children?: ReactNode }) {
+/**
+ * The one card of a flow page. Its title is the page's only <h1>: the frame
+ * (PageShell's utility layout) shows it as the page title above the flat
+ * panel the card sits in, and it rises into place once on load (the
+ * reference's single title-block rise). The card itself never animates: these
+ * pages are reached from an email and must answer at once.
+ *
+ * Styles: src/app/styles/flows.css (the frame's own rules are in globals.css).
+ */
+export function FlowCard({
+  title,
+  children,
+  className,
+}: {
+  title: string;
+  children?: ReactNode;
+  className?: string;
+}) {
   return (
-    <Card>
-      <h1>{title}</h1>
+    <Card className={["flow-card", className].filter(Boolean).join(" ")}>
+      <TitleReveal as="h1" mode="block" text={title} />
       {children}
     </Card>
   );
@@ -98,6 +115,20 @@ export function ContactLine({ lead }: { lead: string }) {
     <p>
       {lead} <a href={`mailto:${address}`}>{address}</a>.
     </p>
+  );
+}
+
+/**
+ * A link to the next step that is not the main one, drawn as the secondary
+ * pill (for example "Change what you receive instead").
+ */
+export function SecondaryAction({ href, children }: { href: string; children: string }) {
+  return (
+    <div className="actions">
+      <ButtonLink href={href} variant="secondary">
+        {children}
+      </ButtonLink>
+    </div>
   );
 }
 

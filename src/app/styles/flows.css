@@ -1,0 +1,150 @@
+/* Legal and utility pages (privacy, terms, confirm, unsubscribe, preferences, thanks). Tokens live in src/app/globals.css. */
+
+/*
+ * The frame of the utility pages (title at 200px, the flat rounded panel, the
+ * white card centred in it) is PageShell's default layout in globals.css. What
+ * is here only refines the cards that FlowCard and the preferences forms draw
+ * (src/components/flows/flow.tsx, src/app/preferences/forms.tsx).
+ */
+
+/* ------------------------------------------------------------ Utility cards */
+
+/* A long address in a sentence ("j•••@example.com") wraps instead of widening the card. */
+.flow-card strong {
+  overflow-wrap: anywhere;
+}
+
+/* A row of actions: a form holding one button sits in it like a plain pill. */
+.flow-card .actions > form {
+  display: contents;
+}
+
+/* The sentence under a notice is still the card's first sentence. */
+.flow-card > .notice + p:not([class]) {
+  font-size: var(--text-lead-sm);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-lead);
+}
+
+/* ----------------------------------------------- Preferences: the choices */
+
+.flow-card > .flow-choices {
+  margin-top: var(--space-32);
+}
+
+.flow-choices > fieldset > legend {
+  margin-bottom: var(--space-8);
+  font-size: var(--text-label);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-label);
+}
+
+/* Each choice is a row between hairlines, as the reference's detail rows. */
+.flow-choices > fieldset > .check {
+  margin-top: 0;
+  padding-block: var(--space-16);
+  border-top: var(--line-hairline);
+}
+
+.flow-choices > fieldset > .check:last-child {
+  border-bottom: var(--line-hairline);
+}
+
+.flow-choices > fieldset > .check > label {
+  font-size: var(--text-body-sm);
+  line-height: 1.375;
+}
+
+/* The box sits level with the first line of its label. */
+.flow-choices > fieldset > .check > input {
+  margin-top: 1px;
+}
+
+.flow-choices > .button {
+  margin-top: var(--space-24);
+}
+
+/* Stopping every email is a separate action, so it stands apart under a hairline. */
+.flow-card > .flow-unsubscribe {
+  margin-top: var(--space-32);
+  padding-top: var(--space-32);
+  border-top: var(--line-hairline);
+}
+
+/* ----------------------------------------- Preferences: delete my data */
+
+.flow-delete > p:not([class]) {
+  color: var(--color-ink-soft);
+}
+
+/* The confirmation the API insists on, in a tinted box so it reads as a deliberate step. */
+.flow-delete .flow-delete-confirm {
+  padding: var(--space-16);
+  border-radius: var(--radius-notice);
+  background: var(--color-error-surface);
+  box-shadow: inset 0 0 0 1px rgba(179, 38, 30, 0.28);
+}
+
+.flow-delete .flow-delete-confirm > label {
+  font-size: var(--text-body-sm);
+  font-weight: var(--weight-medium);
+  line-height: var(--check-size);
+}
+
+.flow-delete form > .button {
+  margin-top: var(--space-24);
+}
+
+/* The danger pill: filled red (white on it is 6.5:1). Like every pill, its hover is the roll. */
+.flow-delete .button[data-variant="danger"] {
+  background: var(--color-error);
+  color: var(--color-bg);
+  box-shadow: none;
+}
+
+.flow-delete .button[data-variant="danger"]:hover {
+  color: var(--color-bg);
+}
+
+.flow-delete .button[data-variant="danger"]:active:not(:disabled, [aria-disabled="true"]) {
+  background: #8c1d17;
+}
+
+@media (hover: hover) {
+  .flow-delete .button[data-variant="danger"]:hover:not(:disabled, [aria-disabled="true"]) {
+    background: var(--color-error);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) and (hover: hover) {
+  .flow-delete .button[data-variant="danger"]:hover:not(:disabled, [aria-disabled="true"]) {
+    background: #8c1d17;
+  }
+}
+
+/* ------------------------------------- Preferences: ask for a link by email */
+
+/* From the tablet up the field and its button share a row. */
+@media (min-width: 810px) {
+  .flow-link-form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--space-8) var(--space-12);
+    align-items: end;
+  }
+
+  .flow-link-form > label {
+    grid-column: 1 / -1;
+  }
+
+  .flow-card .flow-link-form > * {
+    margin-top: 0;
+  }
+}
+
+/* Forced colours drop the tint; a border keeps the confirmation box visible. */
+@media (forced-colors: active) {
+  .flow-delete .flow-delete-confirm {
+    border: 1px solid CanvasText;
+  }
+}

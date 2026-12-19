@@ -67,6 +67,53 @@ const STATEMENTS: readonly string[] = [
     key text primary key,
     value text not null
   )`,
+
+  // ---- beehiiv newsletter sync (src/lib/newsletter) ----------------------
+  //
+  // What we believe beehiiv holds for this subscriber, as last confirmed:
+  //   none          nothing was ever sent (or it was removed again)
+  //   subscribed    beehiiv accepted the subscription (it may still be confirming there)
+  //   unsubscribed  unsubscribed in beehiiv, by us or by the person
+  `alter table coah_subscribers add column if not exists beehiiv_state text not null default 'none'
+    check (beehiiv_state in ('none', 'subscribed', 'unsubscribed'))`,
+  `alter table coah_subscribers add column if not exists beehiiv_subscription_id text`,
+  `alter table coah_subscribers add column if not exists beehiiv_synced_at timestamptz`,
+
+  // The sync queue: at most one job per address and kind (a delete, or the
+  // latest subscribe/unsubscribe intent). A job is written in the same
+  // transaction as the change that causes it and deleted once beehiiv has
+  // done it. A delete job keeps the address of an erased person until then.
+  //
+  // fresh_opt_in_at: when the person gave the fresh, recorded opt-in that may
+  // bring back an address that unsubscribed in beehiiv. Null for every other job.
+  // revision changes whenever the job is replaced, so a worker that finishes
+  // an older version does not delete the newer intent.
+  `create table if not exists coah_beehiiv_jobs (
+    id uuid primary key,
+    email text not null,
+    action text not null check (action in ('subscribe', 'unsubscribe', 'delete')),
+    fresh_opt_in_at timestamptz,
+    subscription_id text,
+    revision uuid not null,
+    attempts integer not null default 0,
+    next_attempt_at timestamptz not null,
+    locked_until timestamptz,
+    last_error text,
+    created_at timestamptz not null,
+    updated_at timestamptz not null
+  )`,
+  `create unique index if not exists coah_beehiiv_jobs_delete_key
+    on coah_beehiiv_jobs (email) where action = 'delete'`,
+  `create unique index if not exists coah_beehiiv_jobs_intent_key
+    on coah_beehiiv_jobs (email) where action <> 'delete'`,
+  `create index if not exists coah_beehiiv_jobs_due_idx on coah_beehiiv_jobs (next_attempt_at)`,
+
+  // Webhook deliveries already handled, by svix-id, so a redelivery is not
+  // applied twice. Kept for a week.
+  `create table if not exists coah_webhook_deliveries (
+    id text primary key,
+    received_at timestamptz not null
+  )`,
 ];
 
 /** Any fixed number works; it only has to be the same in every instance of the app. */

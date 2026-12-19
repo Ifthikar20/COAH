@@ -17,6 +17,7 @@ vi.mock("next/server", () => ({ connection: async () => {} }));
 import { GET as adminGet } from "@/app/admin/route";
 import { GET as exportGet } from "@/app/api/admin/export/route";
 import { POST as confirmPost } from "@/app/api/confirm/route";
+import { GET as cronGet, POST as cronPost } from "@/app/api/cron/purge/route";
 import { POST as erasePost } from "@/app/api/erase/route";
 import { POST as manageLinkPost } from "@/app/api/preferences/link/route";
 import { POST as preferencesPost } from "@/app/api/preferences/route";
@@ -169,7 +170,8 @@ function broken(): void {
   };
   setWaitlistServiceForTests(
     new Proxy({} as WaitlistService, {
-      get: (_target, property) => (property === "mode" ? "double_opt_in" : explode),
+      get: (_target, property) =>
+        property === "mode" ? "double_opt_in" : property === "signupBlocker" ? null : explode,
     }),
   );
 }
@@ -253,7 +255,12 @@ describe("POST /api/waitlist with JSON", () => {
     // ...but only the real one left a trace.
     expect(await findByEmail(db, EMAIL)).toBeUndefined();
     expect(await countRows(db, "coah_subscribers")).toBe(1);
-    expect(await countRows(db, "coah_rate_limits")).toBe(1);
+    // One IP bucket and the two site-wide counters, each counting one sign-up.
+    expect(await db.query(`select key, count from coah_rate_limits order by key`)).toEqual([
+      { key: expect.stringMatching(/^signup:[0-9a-f]{32}$/), count: 1 },
+      { key: "signup:site:day", count: 1 },
+      { key: "signup:site:hour", count: 1 },
+    ]);
     expect(fixture.sender.sent.map((message) => message.to)).toEqual(["real@example.com"]);
   });
 
@@ -408,7 +415,9 @@ describe("POST /api/waitlist with JSON", () => {
 
     await waitlistPost(request);
 
-    const keys = await db.query<{ key: string }>(`select key from coah_rate_limits`);
+    const keys = await db.query<{ key: string }>(
+      `select key from coah_rate_limits where key not like 'signup:site:%'`,
+    );
     expect(keys).toHaveLength(1);
     expect(keys[0].key).toMatch(/^signup:[0-9a-f]{32}$/);
     const [event] = await eventsFor(db, EMAIL);
@@ -554,6 +563,15 @@ describe("POST /api/confirm", () => {
       newsletter: true,
     });
     expect(fixture.sender.sent.map((message) => message.category)).toEqual(["confirm", "welcome"]);
+    // The confirmation is the owner's own act and carries its own evidence.
+    expect((await eventsFor(db, EMAIL)).find((event) => event.type === "confirmed")).toMatchObject({
+      detail: {
+        method: "confirm_page",
+        newsletter: true,
+        ipHash: expect.stringMatching(/^[0-9a-f]{32}$/),
+        userAgent: "vitest-browser",
+      },
+    });
   });
 
   it("says already confirmed the second time", async () => {
@@ -894,7 +912,13 @@ describe("POST /api/preferences", () => {
   it("saves the two checkboxes and returns to the page with the link intact", async () => {
     const token = await subscriber(EMAIL, false);
 
-    const response = await preferencesPost(formRequest("/api/preferences", { token, newsletter: "on" }));
+    const response = await preferencesPost(
+      formRequest("/api/preferences", {
+        token,
+        newsletter: "on",
+        [FIELD.consentVersion]: CONSENT_VERSION,
+      }),
+    );
 
     const parsed = new URL(locationOf(response), ORIGIN);
     expect(parsed.pathname).toBe("/preferences");
@@ -908,6 +932,56 @@ describe("POST /api/preferences", () => {
       waitlist: false,
       newsletter: true,
     });
+    // The new consent is recorded with where it came from.
+    expect((await eventsFor(db, EMAIL)).at(-1)).toMatchObject({
+      type: "preferences_updated",
+      consent_version: CONSENT_VERSION,
+      detail: {
+        method: "preferences_page",
+        ipHash: expect.stringMatching(/^[0-9a-f]{32}$/),
+        userAgent: "vitest-browser",
+      },
+    });
+  });
+
+  it("sends a page with older wording back to be read again before switching anything on", async () => {
+    const token = await subscriber(EMAIL, false);
+    const before = await getByEmail(db, EMAIL);
+
+    const staleVersions: Record<string, string>[] = [{}, { [FIELD.consentVersion]: "2020-01-01.1" }];
+    for (const version of staleVersions) {
+      const response = await preferencesPost(
+        formRequest("/api/preferences", { token, waitlist: "on", newsletter: "on", ...version }),
+      );
+      expect(locationOf(response)).toBe(`/preferences?token=${encodeURIComponent(token)}&state=stale`);
+    }
+    expect(await getByEmail(db, EMAIL)).toEqual(before);
+
+    // Saving what is already in force switches nothing on, so it needs no wording...
+    const same = await preferencesPost(formRequest("/api/preferences", { token, waitlist: "on" }));
+    expect(locationOf(same)).toBe(`/preferences?token=${encodeURIComponent(token)}&state=saved`);
+    // ...and unticking everything always goes through.
+    const off = await preferencesPost(formRequest("/api/preferences", { token }));
+    expect(locationOf(off)).toBe(`/unsubscribe?state=unsubscribed&token=${encodeURIComponent(token)}`);
+  });
+
+  it("asks someone who is not on the list for the Terms statement before they join", async () => {
+    const token = await subscriber(EMAIL, false);
+    await preferencesPost(formRequest("/api/preferences", { token }));
+    expect(await getByEmail(db, EMAIL)).toMatchObject({ status: "unsubscribed" });
+
+    const fields = { token, waitlist: "on", [FIELD.consentVersion]: CONSENT_VERSION };
+    const refused = await preferencesPost(formRequest("/api/preferences", fields));
+    expect(locationOf(refused)).toBe(
+      `/preferences?token=${encodeURIComponent(token)}&state=terms_required`,
+    );
+    expect(await getByEmail(db, EMAIL)).toMatchObject({ status: "unsubscribed" });
+
+    const joined = await preferencesPost(
+      formRequest("/api/preferences", { ...fields, [FIELD.terms]: "on" }),
+    );
+    expect(locationOf(joined)).toBe(`/preferences?token=${encodeURIComponent(token)}&state=saved`);
+    expect(await getByEmail(db, EMAIL)).toMatchObject({ status: "active", waitlist: true });
   });
 
   it("treats unticking everything as unsubscribing", async () => {
@@ -1046,6 +1120,10 @@ describe("POST /api/erase", () => {
     expect(locationOf(response)).toBe("/preferences?state=erased");
     expect(await findByEmail(db, EMAIL)).toBeUndefined();
     expect(await countRows(db, "coah_consent_events")).toBe(0);
+
+    // A second press, or the link in an old email, says the same: it is gone.
+    const again = await erasePost(formRequest("/api/erase", { token, confirm: "yes" }));
+    expect(locationOf(again)).toBe("/preferences?state=erased");
   });
 
   it("redirects to state=invalid without a valid link", async () => {
@@ -1138,7 +1216,7 @@ describe("GET /api/admin/export", () => {
 
       const lines = (await response.text()).split("\r\n");
       expect(lines[0]).toBe(
-        "email,status,verified,waitlist,newsletter,consent_version,source,created_at,confirmed_at,unsubscribed_at,manage_url,unsubscribe_url",
+        "email,status,verified,waitlist,newsletter,consent_version,source,created_at,confirmed_at,unsubscribed_at,beehiiv_state,manage_url,unsubscribe_url",
       );
       expect(lines).toHaveLength(3);
       expect(lines[1].startsWith(`member@example.com,active,true,true,true,${CONSENT_VERSION},home,`)).toBe(true);
@@ -1445,5 +1523,109 @@ describe("GET /admin", () => {
     const unavailable = await overview();
     expect(unavailable.status).toBe(503);
     expectPrivate(unavailable);
+  });
+});
+
+// ------------------------------------------------- cross-site, closed, cron
+
+describe("requests from other sites", () => {
+  const evil = { origin: "https://evil.example", "sec-fetch-site": "cross-site" };
+
+  it("are refused by the sign-up form, storing and sending nothing", async () => {
+    const asForm = await waitlistPost(formRequest(WAITLIST_ENDPOINT, signupForm(), evil));
+    expect(locationOf(asForm)).toBe("/thanks?error=invalid");
+
+    const foreignOrigin = await waitlistPost(
+      jsonRequest(WAITLIST_ENDPOINT, signupJson(), { origin: "https://evil.example" }),
+    );
+    expect(foreignOrigin.status).toBe(403);
+
+    expect(await countRows(db, "coah_subscribers")).toBe(0);
+    expect(fixture.sender.sent).toHaveLength(0);
+  });
+
+  it("do not stop our own pages, scripts or old browsers", async () => {
+    const headerSets: Array<Record<string, string>> = [
+      { origin: ORIGIN, "sec-fetch-site": "same-origin" },
+      // Our token pages send no referrer, so the browser sends Origin: null.
+      { origin: "null", "sec-fetch-site": "same-origin" },
+      {},
+    ];
+    for (const [n, headers] of headerSets.entries()) {
+      const response = await waitlistPost(
+        formRequest(WAITLIST_ENDPOINT, signupForm({ [FIELD.email]: `own${n}@example.com` }), headers),
+      );
+      expect(locationOf(response)).toBe("/thanks?status=confirmation_sent");
+    }
+    expect(fixture.sender.sent).toHaveLength(3);
+  });
+
+  it("cannot make us email a preferences link", async () => {
+    await subscriber();
+    const response = await manageLinkPost(formRequest("/api/preferences/link", { email: EMAIL }, evil));
+    expect(locationOf(response)).toBe("/preferences?state=invalid");
+    expect(fixture.sender.sent).toHaveLength(0);
+  });
+});
+
+describe("a deployment that must not take sign-ups", () => {
+  it("answers every sign-up, a bot's included, with 'unavailable'", async () => {
+    const closed = createTestService(db, { signupBlocker: "RESEND_API_KEY and EMAIL_FROM are not set." });
+    setWaitlistServiceForTests(closed.service);
+
+    const real = await waitlistPost(jsonRequest(WAITLIST_ENDPOINT, signupJson()));
+    const bot = await waitlistPost(
+      jsonRequest(WAITLIST_ENDPOINT, signupJson({ [FIELD.honeypot]: "Acme Ltd" })),
+    );
+    for (const response of [real, bot]) {
+      expect(response.status).toBe(503);
+      expect(await response.json()).toEqual({ ok: false, error: "unavailable" });
+    }
+    expect(locationOf(await waitlistPost(formRequest(WAITLIST_ENDPOINT, signupForm())))).toBe(
+      "/thanks?error=unavailable",
+    );
+    expect(await countRows(db, "coah_subscribers")).toBe(0);
+    expect(closed.sender.sent).toHaveLength(0);
+  });
+});
+
+describe("/api/cron/purge", () => {
+  const SECRET_VALUE = "cron-secret-0123456789abcdef";
+  const call = (method: "GET" | "POST", headers: Record<string, string> = {}): Promise<Response> =>
+    (method === "GET" ? cronGet : cronPost)(
+      new Request(`${ORIGIN}/api/cron/purge`, { method, headers }),
+    );
+
+  it("does not exist without CRON_SECRET", async () => {
+    vi.stubEnv("CRON_SECRET", "");
+    const response = await call("GET", { authorization: `Bearer ${SECRET_VALUE}` });
+    expect(response.status).toBe(404);
+  });
+
+  it("refuses a missing or wrong secret", async () => {
+    vi.stubEnv("CRON_SECRET", SECRET_VALUE);
+    for (const authorization of [undefined, "Bearer wrong", SECRET_VALUE, `Basic ${SECRET_VALUE}`]) {
+      const response = await call("GET", authorization ? { authorization } : {});
+      expect(response.status).toBe(401);
+    }
+  });
+
+  it("deletes unconfirmed sign-ups past their retention period, with no other traffic", async () => {
+    vi.stubEnv("CRON_SECRET", SECRET_VALUE);
+    await waitlistPost(jsonRequest(WAITLIST_ENDPOINT, signupJson()));
+    expect(await getByEmail(db, EMAIL)).toMatchObject({ status: "pending" });
+    fixture.clock.advance((retention.unconfirmedDays + 1) * DAY);
+
+    for (const method of ["GET", "POST"] as const) {
+      const response = await call(method, { authorization: `Bearer ${SECRET_VALUE}` });
+      expect(response.status).toBe(200);
+      expect(response.headers.get("cache-control")).toBe("no-store");
+      const body = (await response.json()) as Record<string, unknown>;
+      if (method === "GET") expect(body).toMatchObject({ ran: true, pendingRemoved: 1 });
+      // Within six hours of the last run there is nothing to do.
+      else expect(body).toMatchObject({ ran: false });
+      expect(JSON.stringify(body)).not.toContain("@");
+    }
+    expect(await findByEmail(db, EMAIL)).toBeUndefined();
   });
 });

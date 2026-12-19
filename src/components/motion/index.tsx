@@ -1,6 +1,6 @@
 import { Fragment } from "react";
 import type { ComponentPropsWithoutRef, CSSProperties, ElementType, ReactNode } from "react";
-import * as siteContent from "@/content/site";
+import { motion } from "@/content/site";
 import { MotionClient } from "./runtime";
 
 /**
@@ -18,7 +18,7 @@ import { MotionClient } from "./runtime";
  * MotionRuntime   Mount once, in the root layout, anywhere inside <body>.
  *                 Wires in-view reveals, scroll-linked effects and smooth
  *                 wheel scrolling (switch: `motion.smoothScroll` in
- *                 src/content/site.ts; missing means on).
+ *                 src/content/site.ts).
  *
  * RollText        The label of a link or button: on hover and on keyboard
  *                 focus each character rolls up one line while a copy comes in
@@ -48,10 +48,11 @@ import { MotionClient } from "./runtime";
  *                 strength as the block travels through the window. Reversible,
  *                 tied to scrolling. Do not nest it inside <Reveal>.
  *
- * ScrubPanel      A closing call-to-action panel: give it a background colour
- *                 and a radius as usual; while its section scrolls up, a tile
- *                 in that colour scales 0.2 to 1 behind the content, the first
- *                 child comes down into place and the last one comes up.
+ * ScrubPanel      A closing call-to-action panel: give it a radius as usual
+ *                 and its colour as `--m-panel-bg` (not background-color);
+ *                 while it scrolls up, a tile in that colour scales 0.2 to 1
+ *                 behind the content and the content rises 100px into place
+ *                 (the reference's closing panel, without its image).
  *                 To choose the parts yourself, mark descendants with
  *                 `data-m-part="from-above" | "from-below" | "tile" | "none"`.
  *                 Dark text only (the content is briefly outside the tile).
@@ -113,16 +114,6 @@ const noScriptStyles =
   ".m-header-drop,.m-words>.m-w,.m-lines>.m-w,.m-block,.m-rise,.m-blur,.m-blur>.m-w,.m-scrub .m-c" +
   "{opacity:1!important;filter:none!important;transform:none!important;animation:none!important}";
 
-function smoothScrollSwitch(): boolean {
-  // Read through a plain record so the build does not depend on the export being there yet.
-  const content: Record<string, unknown> = siteContent;
-  const config = content["motion"];
-  if (typeof config === "object" && config !== null && "smoothScroll" in config) {
-    return config.smoothScroll !== false;
-  }
-  return true;
-}
-
 /** Mount once in the root layout: wires the in-view and scroll-linked effects and smooth wheel scrolling. */
 export function MotionRuntime() {
   return (
@@ -130,7 +121,7 @@ export function MotionRuntime() {
       <noscript>
         <style dangerouslySetInnerHTML={{ __html: noScriptStyles }} />
       </noscript>
-      <MotionClient smoothScroll={smoothScrollSwitch()} />
+      <MotionClient smoothScroll={motion.smoothScroll} />
     </>
   );
 }

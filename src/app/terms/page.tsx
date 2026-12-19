@@ -14,13 +14,14 @@
 
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Fill, LegalDocument, PageShell } from "@/components/primitives";
+import { Fill, PageShell } from "@/components/primitives";
 import { consent, legalDocuments, operator, termsSettings } from "@/content/legal";
 import { site, socials } from "@/content/site";
 import { ROUTES } from "@/lib/waitlist/contract";
 import {
   Contents,
   EmailAddress,
+  LegalPage,
   LegalSection,
   PendingDetailsNotice,
   formatLegalDate,
@@ -72,8 +73,10 @@ const termsCheckboxLabel = consent.terms.replace(/\.$/, "");
 export default function TermsPage() {
   return (
     <PageShell width="wide">
-      <LegalDocument title="Terms of Use" lastUpdated={legalDocuments.termsLastUpdated}>
+      <LegalPage title="Terms of Use" lastUpdated={legalDocuments.termsLastUpdated}>
         <PendingDetailsNotice values={pendingDetails} />
+
+        <Contents sections={sections} />
 
         <section aria-labelledby="in-short">
           <h2 id="in-short">In short</h2>
@@ -91,8 +94,6 @@ export default function TermsPage() {
             </li>
           </ul>
         </section>
-
-        <Contents sections={sections} />
 
         <LegalSection sections={sections} id="about">
           <p>
@@ -321,7 +322,7 @@ export default function TermsPage() {
             <EmailAddress value={operator.contactEmail} />
           </address>
         </LegalSection>
-      </LegalDocument>
+      </LegalPage>
     </PageShell>
   );
 }

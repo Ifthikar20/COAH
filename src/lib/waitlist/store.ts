@@ -29,7 +29,14 @@ export type SubscriberRow = {
   updated_at: Date;
   confirmed_at: Date | null;
   unsubscribed_at: Date | null;
+  /** What we believe beehiiv holds for this address. Maintained by src/lib/newsletter/sync.ts. */
+  beehiiv_state: BeehiivState;
+  beehiiv_subscription_id: string | null;
+  /** When beehiiv last confirmed `beehiiv_state`. */
+  beehiiv_synced_at: Date | null;
 };
+
+export type BeehiivState = "none" | "subscribed" | "unsubscribed";
 
 /** The columns the service may change. The email throttle columns have their own statements below. */
 const CHANGEABLE_COLUMNS = [

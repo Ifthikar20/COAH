@@ -4,6 +4,7 @@ import {
   readFields,
   redirectAfterUnsubscribe,
   redirectTo,
+  requestContext,
   reusableToken,
   text,
 } from "@/lib/http";
@@ -50,13 +51,13 @@ export async function POST(request: Request): Promise<Response> {
 
       const service = await getWaitlistService();
       if (oneClick) {
-        const { state } = await service.unsubscribeAll(urlToken, "one_click");
+        const { state } = await service.unsubscribeAll(urlToken, "one_click", requestContext(request));
         return state === "unsubscribed"
           ? text("You have been unsubscribed.\n")
           : text("This unsubscribe link is not valid.\n", 400);
       }
 
-      const result = await service.unsubscribeAll(fields.token, "link");
+      const result = await service.unsubscribeAll(fields.token, "link", requestContext(request));
       return result.state === "unsubscribed"
         ? redirectAfterUnsubscribe(fields.token, result.recordKept)
         : redirectTo(ROUTES.unsubscribe, { state: "invalid" });

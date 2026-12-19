@@ -1,7 +1,10 @@
 import { CONSENT_VERSION } from "@/content/legal";
+import type { BeehiivAudience } from "@/lib/config";
 import type { Db } from "@/lib/db";
 import { createMemorySender, type MemorySender } from "@/lib/email/sender";
 import type { OutgoingEmail } from "@/lib/email/types";
+import { createBeehiivClient } from "@/lib/newsletter/beehiiv";
+import { createNewsletterSync, type NewsletterSync } from "@/lib/newsletter/sync";
 import { createTokens } from "@/lib/tokens";
 import {
   createWaitlistService,
@@ -10,6 +13,7 @@ import {
   type WaitlistServiceDeps,
 } from "@/lib/waitlist/service";
 import type { SubscriberRow } from "@/lib/waitlist/store";
+import { API_KEY, PUBLICATION_ID, type FakeBeehiiv } from "./beehiiv";
 
 export const SITE_URL = "https://coah.test";
 /** What the service derives from SITE_URL for the emails. */
@@ -42,7 +46,32 @@ export type TestService = {
   service: WaitlistService;
   sender: MemorySender;
   clock: TestClock;
+  /** Present when the service was built with a beehiiv connection. */
+  sync: NewsletterSync | null;
 };
+
+export type TestBeehiivOptions = {
+  fake: FakeBeehiiv;
+  audience?: BeehiivAudience;
+  webhookEnabled?: boolean;
+};
+
+/** A newsletter sync over `db`, talking to the fake beehiiv. */
+export function createTestSync(db: Db, clock: TestClock, options: TestBeehiivOptions): NewsletterSync {
+  return createNewsletterSync({
+    db,
+    client: createBeehiivClient({
+      apiKey: API_KEY,
+      publicationId: PUBLICATION_ID,
+      fetch: options.fake.fetch,
+      now: clock.now,
+    }),
+    audience: options.audience ?? "newsletter",
+    siteUrl: SITE_URL,
+    webhookEnabled: options.webhookEnabled ?? false,
+    now: clock.now,
+  });
+}
 
 /**
  * A service over `db` with a memory mailbox and a controllable clock.
@@ -50,10 +79,19 @@ export type TestService = {
  */
 export function createTestService(
   db: Db,
-  options: { emails?: boolean; clock?: TestClock; defer?: WaitlistServiceDeps["defer"] } = {},
+  options: {
+    emails?: boolean;
+    clock?: TestClock;
+    defer?: WaitlistServiceDeps["defer"];
+    /** Connects the service to the fake beehiiv. Without it the connection is off. */
+    beehiiv?: TestBeehiivOptions;
+    signupBlocker?: string | null;
+    minSignupResponseMs?: number;
+  } = {},
 ): TestService {
   const clock = options.clock ?? createClock();
   const sender = createMemorySender();
+  const sync = options.beehiiv ? createTestSync(db, clock, options.beehiiv) : null;
   const service = createWaitlistService({
     db,
     emailSender: options.emails === false ? null : sender,
@@ -61,8 +99,11 @@ export function createTestService(
     siteUrl: SITE_URL,
     now: clock.now,
     defer: options.defer,
+    newsletter: sync,
+    signupBlocker: options.signupBlocker,
+    minSignupResponseMs: options.minSignupResponseMs,
   });
-  return { service, sender, clock };
+  return { service, sender, clock, sync };
 }
 
 /** A valid sign-up; override what the test is about. */

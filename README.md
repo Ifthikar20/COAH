@@ -11,7 +11,7 @@ Only an email address is collected, never a name. Permission is handled carefull
 3. They receive a short **welcome email**, a receipt of what they signed up for.
 4. Every email ends with links to **email preferences** and **unsubscribe**. On the preferences page they can change what they receive, unsubscribe, or delete their data. The same page is linked from the site, for people who no longer have an email from you.
 
-This README is written for the owner of the site. You do not need to be a developer to follow sections 1 to 7. Section 8 is for developers.
+This README is written for the owner of the site. You do not need to be a developer to follow sections 1 to 8. Section 9 is for developers.
 
 ## Contents
 
@@ -21,8 +21,9 @@ This README is written for the owner of the site. You do not need to be a develo
 4. [Test it after deploying](#4-test-it-after-deploying)
 5. [After launch: your list](#5-after-launch-your-list)
 6. [Sending email to the list later](#6-sending-email-to-the-list-later)
-7. [Changing things](#7-changing-things)
-8. [For developers](#8-for-developers)
+7. [Saving subscribers to beehiiv](#7-saving-subscribers-to-beehiiv) (optional)
+8. [Changing things](#8-changing-things)
+9. [For developers](#9-for-developers)
 
 ---
 
@@ -73,6 +74,7 @@ The Privacy Policy names every company that processes people's data on your beha
 
 - **Hosting** and **database**: the company's legal name, the country and region where it runs your site or stores your data, how long it keeps its own logs or backups, and the safeguard it uses for data leaving Europe (its privacy pages or data processing agreement say which: usually the EU-US Data Privacy Framework or Standard Contractual Clauses).
 - **Email** (Resend is already filled in): how long Resend keeps delivery logs on the plan you use.
+- **Newsletter** (beehiiv): only if you connect beehiiv (section 7). Fill in its legal name, how long it keeps data, and its transfer safeguard. If you do not use beehiiv, delete this entry.
 
 Also in that file:
 
@@ -87,7 +89,7 @@ Your host, your database provider and Resend each offer a data processing agreem
 
 **The Privacy Policy (`/privacy`) and the Terms (`/terms`) are drafts. They were written without legal review and are not legal advice.** They describe what this site really does, but only a lawyer who knows where you are based and who your visitors are can confirm they are right for you. Do this before the site goes live.
 
-If the lawyer changes any wording that visitors agree to on the sign-up card, read ["Consent wording"](#consent-wording) in section 7 first.
+If the lawyer changes any wording that visitors agree to on the sign-up card, read ["Consent wording"](#consent-wording) in section 8 first.
 
 ### Step 4. Add your channels when they exist
 
@@ -189,6 +191,10 @@ On a host other than Vercel, the commands are `npm ci`, `npm run build` and `npm
 | `EMAIL_FROM` | Strongly recommended | Who the emails come from. The address must be on the domain you verified with Resend. | `Core of a Human <hello@your-domain.com>` |
 | `EMAIL_REPLY_TO` | Optional | Where replies go, if that is a different inbox. Somebody must read it. | `hello@your-domain.com` |
 | `ADMIN_PASSWORD` | Recommended | Password for the owner's overview at `/admin` and the list download. Use a long one: it protects every address on the list. | (choose your own) |
+| `BEEHIIV_API_KEY` | Optional | API key from beehiiv, to keep the newsletter list in beehiiv (section 7). | (from beehiiv) |
+| `BEEHIIV_PUBLICATION_ID` | Optional | Your beehiiv publication's ID. Needed together with `BEEHIIV_API_KEY`. | `pub_00000000-0000-0000-0000-000000000000` |
+| `BEEHIIV_AUDIENCE` | Optional | Who is copied to beehiiv: `newsletter` (the default) or `all`. Read the warning in section 7 before choosing `all`. | `newsletter` |
+| `BEEHIIV_WEBHOOK_SECRET` | Optional | Paid beehiiv plans: the signing secret of the webhook, so unsubscribes made in beehiiv reach the site straight away. | `whsec_...` |
 | `TEST_DATABASE_URL` | No | For developers only: runs the tests against a real Postgres server. Never set it at your host. | `postgres://...` |
 
 **Creating `APP_SECRET`.** Run this on any computer with Node.js and copy the line it prints:
@@ -211,7 +217,7 @@ Do this once on the live site, with your own email address, before you tell anyo
 2. **Confirm.** Open the confirmation email. Check that it comes from your sender address and that the footer shows your legal name, postal address and contact email. Follow the link and press the button on the page.
 3. **Read the welcome email.** It should state what you signed up for and end with links to email preferences and unsubscribe. Hover over the links: they should start with your own domain. If they start with some other address, click tracking is still on at Resend.
 4. **Check authentication.** If your address is at Gmail, open the email's menu and choose "Show original". SPF, DKIM and DMARC should all say PASS.
-5. **Look at your list.** Open `/admin` on your site and sign in (section 5). "On the list" should count you, and under "Setup" both lines should be fine.
+5. **Look at your list.** Open `/admin` on your site and sign in (section 5). "On the list" should count you, and under "Setup" the confirmation emails and the database should be fine.
 6. **Test one-click unsubscribe.** This is the button Gmail, Yahoo and others show next to your sender name. They do not open a page; their servers send a request, and they need a plain "OK" in return.
 
    In the welcome email, copy the address of the **Unsubscribe** link. It looks like `https://your-domain.com/unsubscribe?token=LONG_TEXT`. Take the long text after `token=` and run this in a terminal, with your domain and your token:
@@ -253,6 +259,7 @@ Treat the file as confidential. Keep it only as long as you need it, and do not 
 | `consent_version` | Which version of the consent wording the person agreed to (`CONSENT_VERSION` in `src/content/legal.ts`). |
 | `source` | Which page the form was submitted from: `home` or `newsletter`. |
 | `created_at`, `confirmed_at`, `unsubscribed_at` | When the address was first entered, first confirmed, and unsubscribed. Times are in UTC. |
+| `beehiiv_state` | Only matters if you connected beehiiv (section 7). `subscribed`: beehiiv has this person. `unsubscribed`: they are unsubscribed in beehiiv. `none`: they were never sent to beehiiv (for example because they did not opt in to the newsletter). |
 | `manage_url` | This person's own email preferences page. |
 | `unsubscribe_url` | This person's own unsubscribe page. Every email you send them must contain it. |
 
@@ -270,7 +277,7 @@ A reply that says "take me off your list" counts exactly like a click on the uns
 
 1. Download the list with `?include=all` and find the person's row.
 2. To **unsubscribe** them: open the address in their `unsubscribe_url` column and press "Unsubscribe from all emails".
-3. To **delete their data**: open the address in their `manage_url` column, tick "Yes, delete my data" and press "Delete my data". This removes their address and their consent history from your database.
+3. To **delete their data**: open the address in their `manage_url` column, tick "Yes, delete my data" and press "Delete my data". This removes their address and their consent history from your database. If beehiiv is connected, the site also deletes them in beehiiv (section 7).
 4. Reply to tell them it is done. Keep a short note for yourself (the date and what was asked, not more than you need) in case a regulator ever asks how you handle requests.
 
 If you cannot find the address, it is not on your list; tell them so.
@@ -296,7 +303,7 @@ Earlier versions of the Privacy Policy, the Terms and the consent wording are ke
 
 ## 6. Sending email to the list later
 
-**This site collects and confirms sign-ups. It does not send the newsletter or the launch announcement.** The only emails it sends are the ones around signing up: the confirmation, the welcome, a note when an address that is already on the list is entered again, and the "here is your link" email from the preferences page. To write to your list you will need a mailing tool, or a later addition to this project.
+**This site collects and confirms sign-ups. It does not send the newsletter or the launch announcement.** If you connect beehiiv (section 7), you write and send the newsletter in beehiiv: the site keeps beehiiv's list to the people who should receive it, and beehiiv adds its own unsubscribe link and your postal address to each issue. The rules below still apply to anything you send in any other way. The only emails it sends are the ones around signing up: the confirmation, the welcome, a note when an address that is already on the list is entered again, and the "here is your link" email from the preferences page. To write to your list you will need a mailing tool, or a later addition to this project.
 
 Whichever way you send, these rules keep you inside what people agreed to:
 
@@ -320,7 +327,71 @@ This site and its legal pages cover a waitlist and a newsletter, nothing more. O
 
 ---
 
-## 7. Changing things
+## 7. Saving subscribers to beehiiv
+
+[beehiiv](https://www.beehiiv.com) is a newsletter service. You can connect it so that your newsletter list lives in beehiiv and you write and send the newsletter there, while visitors keep using this site's own sign-up card. **This is optional.** Without it, nothing changes.
+
+### What the connection does
+
+- When someone **confirms** their sign-up on this site (or, without confirmation emails, joins) and they ticked the newsletter box, the site adds them to your beehiiv publication. beehiiv does **not** send them a confirmation email or a welcome email: they already confirmed with you. (Only while the site runs without confirmation emails does beehiiv send its own confirmation, so that somebody always confirms the address.)
+- When someone **switches the newsletter off** or **unsubscribes** on this site, the site unsubscribes them in beehiiv.
+- When someone **deletes their data** on this site, the site deletes them in beehiiv as well.
+- When someone **unsubscribes through beehiiv** (with the unsubscribe link at the bottom of your newsletter), the site switches their newsletter off too, and records that in their consent history. People can leave either way, and both are honoured.
+- People who have not confirmed yet are never sent to beehiiv.
+
+### What it does not do
+
+- This site stays the record of who agreed to what. beehiiv holds a copy for sending.
+- The site's own emails (confirmation, welcome, the preferences link) are still sent by Resend, as before.
+- The waitlist stays on this site. Waitlist news (the invitation when you open) is not sent through beehiiv unless you choose `BEEHIIV_AUDIENCE=all` (see the warning below).
+- If beehiiv is down or slow, visitors notice nothing: changes are queued and sent later, and retried automatically.
+
+### Setting it up
+
+1. **Verify your identity in beehiiv.** beehiiv only shows API keys and publication IDs after you complete its identity check (through Stripe). You must be the owner or an admin of the beehiiv workspace.
+2. **Create an API key.** In beehiiv go to **Settings > Workspace Settings > API** and press **Create New API Key**. Give it a name such as "Website". beehiiv shows the key only once: copy it straight away. It becomes `BEEHIIV_API_KEY`. On a paid plan you can limit the key to this one publication; do that.
+3. **Copy the publication ID.** On the same page, under the API keys, is the **Publication ID**. It starts with `pub_`. It becomes `BEEHIIV_PUBLICATION_ID`.
+4. **Add the settings at your host** (section 3), then redeploy: `BEEHIIV_API_KEY`, `BEEHIIV_PUBLICATION_ID`, and, only if you mean it, `BEEHIIV_AUDIENCE` (leave it empty for the safe default).
+5. **Tell beehiiv when people unsubscribe there.**
+   - **On a paid beehiiv plan:** in beehiiv go to **Settings > Webhooks** and add an endpoint. The URL is your site's address followed by `/api/webhooks/beehiiv`, for example `https://your-domain.com/api/webhooks/beehiiv`. Select the event **Subscription Deleted** (`subscription.deleted`) and nothing else is needed. Open the endpoint's details, copy its **signing secret** (it starts with `whsec_`), and add it at your host as `BEEHIIV_WEBHOOK_SECRET`. Redeploy.
+   - **On the free beehiiv plan** (no webhooks): the site finds out when its sync runs. Press **Sync now** on `/admin` before every newsletter you send, and ideally have the sync run by itself once a day (see "The scheduled sync" below).
+6. **Bring in people who signed up before.** Open `/admin` and press **Sync now**. Everyone who should be in beehiiv and is not yet is added (a little at a time; press it again, or let the scheduled sync carry on).
+7. **Name beehiiv in your Privacy Policy.** beehiiv receives subscribers' email addresses, so the policy must name it. The entry is already in `serviceProviders` in `src/content/legal.ts`; fill in the values marked `todo`. Accept beehiiv's data processing agreement as well (section 1, step 2). `npm run check:launch` warns if the policy and your settings disagree.
+8. **Check beehiiv's own settings:** set your postal address for the publication (beehiiv prints its own New York address otherwise), make sure no beehiiv automation sends a welcome email to new subscribers, and check open and click tracking: **the Privacy Policy currently promises that your emails contain no tracking.** If beehiiv tracks opens or clicks and you cannot switch that off, the policy must be changed (with your lawyer) before your first newsletter.
+9. **Test it.** Sign up on your site with your own address, tick the newsletter box and confirm. Within a minute you should appear in beehiiv as an active subscriber, and you should not get any email from beehiiv. Then switch the newsletter off on your preferences page: you should show as unsubscribed in beehiiv.
+
+### Who is copied: `BEEHIIV_AUDIENCE`
+
+- **`newsletter`** (the default, recommended): only people on the list who ticked the newsletter box.
+- **`all`**: everyone on the list, including people who only joined the waitlist.
+
+> **Warning about `all`.** beehiiv sends every post you publish to everyone in the publication, and it has no way to keep an active subscriber from receiving posts sent to everyone. With `all`, people who only asked for waitlist news would receive your newsletter, which they never agreed to. Only choose `all` if you will send every newsletter issue to a segment that leaves them out (a paid beehiiv feature), and change the beehiiv entry in `src/content/legal.ts` to say that everyone on the list is sent to beehiiv.
+
+### Sending the newsletter
+
+Write and send each issue in beehiiv. beehiiv adds its own unsubscribe link and your postal address to every issue, and when someone uses that link, the site switches their newsletter off as described above. Before each send on the free plan, press **Sync now** on `/admin` so that unsubscribes and new subscribers are up to date.
+
+Never import a list into beehiiv by hand (for example a download from this site): the site keeps beehiiv up to date, and an import could add back people who unsubscribed.
+
+### Watching it
+
+The **beehiiv** section of `/admin` shows how many people are in beehiiv out of those who should be, changes waiting to be sent, changes that keep failing with the reason beehiiv gave, and when the site last checked with beehiiv. The **Sync now** button is there too. The list download has a `beehiiv_state` column.
+
+**Deletions that keep failing.** When someone deletes their data, their address is removed from this site at once, except for one queued "delete from beehiiv" entry, which stays until beehiiv confirms the deletion. If the overview says deletions are failing, fix the cause (for example a wrong or revoked API key), or delete those people by hand in beehiiv and press Sync now. This is the only case in which an erased person's address remains in your database.
+
+### The scheduled sync
+
+The sync can be run by any scheduler that can send a web request, for example a daily cron job on your host or a cron service. It sends a `POST` to `/api/admin/sync` with your admin password:
+
+```bash
+curl -fsS -X POST -u "owner:YOUR_ADMIN_PASSWORD" https://your-domain.com/api/admin/sync
+```
+
+The answer is a short summary in JSON, without any email addresses. Each run sends up to 10 queued changes and checks up to 10 subscribers with beehiiv, staying well under beehiiv's free-plan limit of 30 requests a minute. Keep the password out of anything public: store it in your scheduler's secret settings.
+
+---
+
+## 8. Changing things
 
 Changes to the files below go live when they are pushed to GitHub and the site is deployed again. Vercel does that by itself after every push.
 
@@ -361,7 +432,7 @@ If you replace the photograph, use one you have the right to publish, and keep t
 
 ---
 
-## 8. For developers
+## 9. For developers
 
 ### Requirements and scripts
 
@@ -412,6 +483,7 @@ src/lib/db/           Database access: pg in production, PGlite in development a
 src/lib/waitlist/     Sign-up, confirmation, preferences, unsubscribe, erasure, export
                       (contract.ts is shared with the browser)
 src/lib/email/        Templates (pure functions) and senders (Resend, console, in-memory)
+src/lib/newsletter/   The optional beehiiv connection: API client, sync queue, Svix webhook check
 src/lib/tokens.ts     Signed links and IP hashing
 scripts/              launch-check.mjs
 tests/                Vitest suites and helpers
@@ -431,12 +503,20 @@ API routes:
 | `POST /api/erase` | "Delete my data" on `/preferences`. |
 | `GET /api/admin/export` | The CSV, behind HTTP Basic auth with `ADMIN_PASSWORD`. `?include=all` adds pending and unsubscribed rows. |
 | `GET /admin` | The owner's overview, behind the same password. Counts only, no addresses. |
+| `POST /api/admin/sync` | The beehiiv "Sync now" (form post: HTML answer; anything else: JSON). Same password; 404 without `ADMIN_PASSWORD`. |
+| `POST /api/webhooks/beehiiv` | beehiiv's `subscription.deleted` webhook, Svix-signed. 404 unless the beehiiv connection and `BEEHIIV_WEBHOOK_SECRET` are set. |
 
 There is no migration tool. `src/lib/db/schema.ts` holds idempotent statements that run once per process; to change the schema, append a statement such as `alter table ... add column if not exists ...` and never edit one that has shipped.
 
 ### How consent records work
 
 `coah_subscribers` holds one row per address with its current state: `status`, `verified`, the `waitlist` and `newsletter` choices, the `consent_version` agreed to, and timestamps. `coah_consent_events` is the append-only history behind that state. Each event records what happened (a sign-up request, a confirmation, a preference change, an unsubscribe), when, under which consent version, and a JSON detail holding the choices made, the exact sentences shown on the card, where the form was submitted, a keyed hash of the IP address (never the address itself) and the browser's user agent. The form sends the consent version it displayed, and the server rejects a sign-up whose version is not the current one, so a record can never claim a wording the visitor did not see. A new request for an address that is already active changes nothing about the recorded consent until its owner confirms it. Deleting a subscriber deletes their events with them.
+
+### How the beehiiv sync works
+
+`src/lib/newsletter/sync.ts`. Every state change in the waitlist service that changes whether a subscriber belongs in beehiiv (`status = 'active'`, plus `newsletter` under audience `newsletter`) writes a row to `coah_beehiiv_jobs` in the same transaction: `subscribe`, `unsubscribe` or, on erasure, `delete`. There is at most one delete and one other job per address; a newer intent replaces the older one, a delete replaces the other job and is never replaced, and a job queued after a delete waits for it. After the request commits, the job gets one attempt (in `after()`); failures are retried with backoff (1 min, 5 min, 30 min, 2 h, then every 6 h) on later sign-ups (2 jobs each) and by `POST /api/admin/sync` (10 jobs). All calls share a limit of 20 a minute (`coah_rate_limits`), and a 429's `Retry-After` pauses every instance. A finished job is deleted; a job replaced while it ran is kept (`revision`).
+
+`reactivate_existing: true` is only sent for a recorded opt-in by the address owner (a confirmation click, or switching on with the manage link), and only within 24 hours of it, never by the backfill or for a single opt-in sign-up. `double_opt_override` is `off` for verified addresses and `on` for unverified ones; `send_welcome_email` is always false. Opt-outs from beehiiv (webhook, reconciliation, or a create that finds the address inactive) switch the newsletter off locally (under audience `all`: unsubscribe from everything) with a consent event whose `detail.method` is `beehiiv`, drop any queued subscribe, and send nothing back. Webhook deliveries are verified over the raw body (HMAC-SHA256 of `id.timestamp.body`, any `v1,` entry, 5-minute tolerance, constant-time comparison) and de-duplicated by `svix-id` for 7 days (`coah_webhook_deliveries`). `coah_subscribers.beehiiv_state`, `beehiiv_subscription_id` and `beehiiv_synced_at` hold what beehiiv last confirmed.
 
 ### How tokens work
 

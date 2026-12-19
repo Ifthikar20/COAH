@@ -257,17 +257,21 @@
 
 /* --------------------------------------------------------------------------
    Entrance. Plain CSS, so it runs without JavaScript and cannot hold the form
-   back: the panel fades and rises as the reference's in-view effect does, the
+   back: the panel fades in (it does not move: see below), the
    photograph settles from a slight zoom, and the card's parts follow in a
    quick stagger. All of it is over 600ms after the first paint, and it fills
    backwards only, so nothing is left on the elements afterwards.
    -------------------------------------------------------------------------- */
 
+/*
+ * The panel itself only fades: it is the target of /#join links, and a moving
+ * box would make the browser scroll to where it is mid-animation (40px off).
+ * The photograph settles and the card's parts rise inside it instead.
+ */
 @keyframes signup-panel-in {
   from {
     /* Not quite zero, so the photograph counts as painted from the first frame. */
     opacity: 0.001;
-    transform: translateY(var(--rise-block));
   }
 }
 

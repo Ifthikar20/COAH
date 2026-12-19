@@ -4,6 +4,7 @@ import {
   firstValue,
   FlowCard,
   FlowFailure,
+  SecondaryAction,
   tokenFrom,
   tokenHref,
   type FlowQuery,
@@ -94,25 +95,38 @@ function UnsubscribeCard({ view }: { view: UnsubscribeView }) {
               to it.
             </p>
           )}
-          <form method="post" action={ACTIONS.unsubscribe}>
-            <input type="hidden" name="token" value={view.token} />
-            <Button type="submit">Unsubscribe from all emails</Button>
-          </form>
-          <p className="hint">
-            <a href={tokenHref(ROUTES.preferences, view.token)}>Change what you receive instead</a>
-          </p>
+          <div className="actions">
+            <form method="post" action={ACTIONS.unsubscribe}>
+              <input type="hidden" name="token" value={view.token} />
+              <Button type="submit">Unsubscribe from all emails</Button>
+            </form>
+            <ButtonLink href={tokenHref(ROUTES.preferences, view.token)} variant="secondary">
+              Change what you receive instead
+            </ButtonLink>
+          </div>
         </FlowCard>
       );
     case "unsubscribed":
       return (
         <FlowCard title="You're unsubscribed.">
-          <p>We won&apos;t email you again.</p>
           {view.token ? (
-            <p className="hint">
-              <a href={tokenHref(ROUTES.preferences, view.token, "delete")}>
-                Delete my data as well
-              </a>
+            <p>
+              We won&apos;t email you again, unless you ask for a link to your email preferences.
+              The sign-up form won&apos;t email you either: to come back, use the Email preferences
+              page.
             </p>
+          ) : (
+            // Nothing is held any more, not even a do-not-email entry (see the Privacy Policy).
+            <p>
+              We hold nothing about this address any more, and we won&apos;t email it. Because we
+              keep no record of it at all, it would get a confirmation email only if someone
+              entered it in the sign-up form again.
+            </p>
+          )}
+          {view.token ? (
+            <SecondaryAction href={tokenHref(ROUTES.preferences, view.token, "delete")}>
+              Delete my data as well
+            </SecondaryAction>
           ) : null}
         </FlowCard>
       );

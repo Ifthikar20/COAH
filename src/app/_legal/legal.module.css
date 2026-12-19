@@ -1,34 +1,152 @@
 /*
- * Additions to the shared .prose styles (src/app/globals.css) that only the
- * legal documents need. Everything is built from the design tokens, so a
- * re-skin of the tokens carries over.
+ * Additions to the shared .legal and .prose styles (src/app/globals.css) that
+ * only the legal documents need: the contents list, the summary panel, the
+ * details rows and the tables that restack on a phone. Everything is built
+ * from the design tokens, so a re-skin of the tokens carries over.
  */
 
 /* A heading reached through an in-page link should not sit flush against the top of the window. */
 .section > h2,
 .contents > h2 {
-  scroll-margin-top: var(--space-5);
+  scroll-margin-top: var(--space-20);
 }
 
+/* ------------------------------------------------------------ Contents list */
+
+/* Numbered like the section headings, with the numbers as small index figures. */
 .contents ol {
-  font-size: var(--text-body-sm);
+  counter-reset: contents;
+}
+
+.contents li {
+  display: grid;
+  grid-template-columns: 2.25em minmax(0, 1fr);
+  align-items: baseline;
+  counter-increment: contents;
+}
+
+.contents li::before {
+  content: counter(contents, decimal-leading-zero);
+  /* The list is already numbered for assistive technology: the figures are decoration. */
+  content: counter(contents, decimal-leading-zero) / "";
+  font-family: var(--font-mono);
+  font-variation-settings: normal;
+  font-size: var(--text-mono);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-mono);
+  letter-spacing: normal;
+  color: var(--color-muted);
+}
+
+/* The reference's plain-link hover: grey, at once. */
+@media (hover: hover) {
+  .contents a:hover {
+    color: var(--color-link-hover);
+  }
+}
+
+/* On a phone the list comes first, as a plain stacked list under a hairline. */
+@media (max-width: 809.98px) {
+  .document :global(.prose) > .contents {
+    margin-top: var(--space-40);
+  }
+
+  .document :global(.prose) > .contents:first-child {
+    margin-top: 0;
+  }
+
+  .contents li + li {
+    margin-top: var(--space-12);
+  }
+}
+
+/* ------------------------------------------------------------ "In short" */
+
+/* The summary sits in a flat rounded panel, the site's recurring shape. */
+.document :global(.prose) > section[aria-labelledby="in-short"] {
+  margin-top: var(--space-20);
+  padding: var(--space-40);
+  border: 0;
+  border-radius: var(--radius-panel);
+  background: var(--color-surface);
+}
+
+.document :global(.prose) > section[aria-labelledby="in-short"]:first-child,
+.document :global(.prose) > :global(nav):first-child + section[aria-labelledby="in-short"] {
+  margin-top: 0;
+}
+
+@media (max-width: 809.98px) {
+  .document :global(.prose) > section[aria-labelledby="in-short"] {
+    margin-top: var(--space-40);
+    padding: var(--space-24) var(--space-20);
+    border-radius: var(--radius-card-phone);
+  }
+
+  .document :global(.prose) > section[aria-labelledby="in-short"]:first-child {
+    margin-top: 0;
+  }
+}
+
+/* --------------------------------------------------------- Details rows */
+
+/*
+ * A list of terms and values (who we are, how to reach us) takes the
+ * reference's details rows: a hairline over each row, the term on the left in
+ * grey, the value on the right; no line under the last row.
+ */
+.section > dl {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+}
+
+.section > dl > dt,
+.section > dl > dd {
+  margin: 0;
+  padding-block: var(--space-16);
+  border-top: var(--line-hairline);
+}
+
+.section > dl > dt {
+  padding-right: var(--space-20);
+  font-size: var(--text-lead-sm);
+  font-weight: var(--weight-medium);
   line-height: var(--leading-body);
+  color: var(--color-muted);
 }
 
-@media (min-width: 40rem) {
-  .contents ol {
-    columns: 2;
-    column-gap: var(--space-6);
+.section > dl > dd {
+  overflow-wrap: anywhere;
+}
+
+/* Stacked on a phone: the term, then its value, under one hairline. */
+@media (max-width: 809.98px) {
+  .section > dl {
+    display: block;
   }
 
-  .contents li {
-    break-inside: avoid;
+  .section > dl > dt {
+    padding-right: 0;
+    padding-bottom: var(--space-1);
+    font-size: var(--text-caption);
+  }
+
+  .section > dl > dd {
+    padding-top: 0;
+    border-top: 0;
   }
 }
+
+/* ---------------------------------------------------------------- Tables */
 
 /* The first column names the row, so it must not be squeezed to a word per line. */
 .table th[scope="row"] {
   min-width: 8.5rem;
+}
+
+/* A value the owner still has to fill in may be one long phrase: it wraps inside its cell. */
+.table td {
+  overflow-wrap: anywhere;
 }
 
 /*
@@ -59,12 +177,12 @@
   }
 
   .table tr {
-    padding-block: var(--space-4);
-    border-bottom: var(--line) solid var(--color-line);
+    padding-block: var(--space-20);
+    border-top: var(--line-hairline);
   }
 
-  .table tbody tr:first-child {
-    border-top: var(--line) solid var(--color-ink);
+  .table tbody tr:last-child {
+    border-bottom: var(--line-hairline);
   }
 
   .table th[scope="row"],
@@ -75,15 +193,16 @@
   }
 
   .table td {
-    margin-top: var(--space-3);
+    margin-top: var(--space-12);
   }
 
   .table td::before {
     content: attr(data-label);
     display: block;
-    font-size: var(--text-xs);
+    margin-bottom: var(--space-1);
+    font-size: var(--text-caption);
     font-weight: var(--weight-medium);
-    letter-spacing: var(--tracking-label);
+    line-height: var(--leading-body);
     color: var(--color-muted);
   }
 }

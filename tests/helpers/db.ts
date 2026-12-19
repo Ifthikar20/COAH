@@ -43,6 +43,7 @@ export async function openTestDb(): Promise<TestDb> {
 /** Empties every table. Run between tests. */
 export async function resetDb(db: Db): Promise<void> {
   await db.query(
-    `truncate coah_consent_events, coah_subscribers, coah_rate_limits, coah_meta`,
+    `truncate coah_consent_events, coah_subscribers, coah_rate_limits, coah_meta,
+      coah_beehiiv_jobs, coah_webhook_deliveries`,
   );
 }

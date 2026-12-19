@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { CONSENT_VERSION, consent } from "@/content/legal";
+import { CONSENT_VERSION, consent, legalDocuments } from "@/content/legal";
 import type { Db } from "@/lib/db";
 import { openTestDb, resetDb, type TestDb } from "./helpers/db";
 import {
@@ -58,6 +58,8 @@ describe("sign-up with single opt-in (no email can be sent)", () => {
       waitlist: true,
       newsletter: true,
       termsAccepted: true,
+      termsVersion: legalDocuments.termsLastUpdated,
+      privacyVersion: legalDocuments.privacyLastUpdated,
       wording: {
         waitlist: consent.waitlist,
         newsletter: consent.newsletter,
@@ -103,18 +105,18 @@ describe("sign-up with single opt-in (no email can be sent)", () => {
     ]);
     expect(await countRows(db, "coah_subscribers")).toBe(1);
 
-    // The old emailed link still works, and all it adds is the proof of address.
+    // The old emailed link still works, and confirms what that email described.
     clock.advance(MINUTE);
     expect(await service.confirm(confirmLink)).toEqual({ state: "confirmed" });
     expect(await getByEmail(db, EMAIL)).toMatchObject({
       status: "active",
       verified: true,
       waitlist: true,
-      newsletter: false,
+      newsletter: true,
     });
   });
 
-  it("lets an unsubscribed address rejoin, as unverified", async () => {
+  it("never brings back an address that unsubscribed", async () => {
     const withEmail = createTestService(db);
     await withEmail.service.signup(signupInput({ newsletter: true }));
     await withEmail.service.confirm(tokenFrom(withEmail.sender.sent[0], "confirm"));
@@ -122,20 +124,28 @@ describe("sign-up with single opt-in (no email can be sent)", () => {
     await withEmail.service.unsubscribeAll(tokens.signManage(id), "link");
     expect(await getByEmail(db, EMAIL)).toMatchObject({ status: "unsubscribed", verified: true });
 
+    const before = await getByEmail(db, EMAIL);
+    const eventsBefore = await eventsFor(db, EMAIL);
+
     const { service, clock } = createTestService(db, { emails: false });
     clock.advance(DAY);
-    const result = await service.signup(signupInput({ newsletter: false }));
+    // Anyone can type the address in; an opt-out is not undone by that.
+    const result = await service.signup(signupInput({ newsletter: true, ip: "198.51.100.77" }));
 
     expect(result).toEqual({ kind: "joined" });
-    expect(await getByEmail(db, EMAIL)).toMatchObject({
-      status: "active",
-      // Nobody proved the address this time round.
-      verified: false,
-      waitlist: true,
-      newsletter: false,
-      unsubscribed_at: null,
+    expect(await getByEmail(db, EMAIL)).toEqual(before);
+    expect(await eventsFor(db, EMAIL)).toEqual(eventsBefore);
+    expect(await service.listSubscribers({ include: "active" })).toHaveLength(0);
+  });
+
+  it("is refused when the deployment says sign-ups must stay closed", async () => {
+    const { service } = createTestService(db, { emails: false, signupBlocker: "no email provider" });
+    expect(service.signupBlocker).toBe("no email provider");
+    await expect(service.signup(signupInput())).rejects.toMatchObject({
+      name: "NotConfiguredError",
+      message: "no email provider",
     });
-    expect((await eventsFor(db, EMAIL)).at(-1)).toMatchObject({ type: "rejoined" });
+    expect(await countRows(db, "coah_subscribers")).toBe(0);
   });
 
   it("can add the newsletter for someone already on the list, but never removes it", async () => {

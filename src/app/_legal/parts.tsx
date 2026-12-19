@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { TitleReveal } from "@/components/motion";
 import { Fill, Notice } from "@/components/primitives";
 import { isTodo } from "@/content/legal";
 import styles from "./legal.module.css";
@@ -10,6 +11,40 @@ import styles from "./legal.module.css";
  */
 
 export type LegalSectionInfo = { readonly id: string; readonly title: string };
+
+/**
+ * The frame of a legal document, after the spec's long-form blueprint: the
+ * page title 200px from the top (it rises into place once, as on the
+ * reference's title pages; nothing in the text animates), a muted "last
+ * updated" line, then the text. From the tablet up the contents list among the
+ * children sits in a column of its own on the left and stays in view; on a
+ * phone it comes first, as a plain list.
+ *
+ * The shared .legal and .prose rules (globals.css) set the type; the additions
+ * only these documents need are in legal.module.css.
+ */
+export function LegalPage({
+  title,
+  lastUpdated,
+  children,
+}: {
+  title: string;
+  /** ISO date, e.g. "2026-12-19". */
+  lastUpdated: string;
+  children: ReactNode;
+}) {
+  return (
+    <article className={`legal ${styles.document}`}>
+      <header className="legal-header">
+        <TitleReveal as="h1" mode="block" text={title} />
+        <p className="legal-updated">
+          Last updated <time dateTime={lastUpdated}>{formatLegalDate(lastUpdated)}</time>
+        </p>
+      </header>
+      <div className="prose">{children}</div>
+    </article>
+  );
+}
 
 /**
  * Shown while any detail the document relies on is still a placeholder, so
@@ -137,7 +172,7 @@ export function DataTable({
   );
 }
 
-/** "December 19, 2026" from "2026-12-19": the same form LegalDocument uses for the date under the title. */
+/** "December 19, 2026" from "2026-12-19": the form LegalPage uses for the date under the title. */
 export function formatLegalDate(isoDate: string): string {
   return new Intl.DateTimeFormat("en", { dateStyle: "long", timeZone: "UTC" }).format(
     new Date(`${isoDate}T00:00:00Z`),

@@ -18,6 +18,12 @@ type ConfirmPayload = {
   sid: string;
   /** Must match the nonce stored with the subscriber, which is how a link is revoked. */
   n: string;
+  /**
+   * The newsletter choice this link's email described. Confirming applies
+   * exactly this, so a later sign-up for the same address (which anyone can
+   * submit) cannot change what an earlier email confirms.
+   */
+  nl: boolean;
   /** Expiry, in seconds since the epoch. */
   exp: number;
 };
@@ -26,13 +32,13 @@ type ConfirmPayload = {
 type ManagePayload = { p: "manage"; sid: string };
 
 export type ConfirmTokenResult =
-  | { ok: true; subscriberId: string; nonce: string }
+  | { ok: true; subscriberId: string; nonce: string; newsletter: boolean }
   | { ok: false; reason: "invalid" | "expired" };
 
 export type ManageTokenResult = { ok: true; subscriberId: string } | { ok: false };
 
 export type Tokens = {
-  signConfirm(input: { subscriberId: string; nonce: string; expiresAt: Date }): string;
+  signConfirm(input: { subscriberId: string; nonce: string; newsletter: boolean; expiresAt: Date }): string;
   /** Never throws: anything that is not a token we issued is "invalid". */
   verifyConfirm(token: unknown, now: Date): ConfirmTokenResult;
   signManage(subscriberId: string): string;
@@ -84,11 +90,12 @@ export function createTokens(secret: string): Tokens {
   };
 
   return {
-    signConfirm({ subscriberId, nonce, expiresAt }) {
+    signConfirm({ subscriberId, nonce, newsletter, expiresAt }) {
       return seal({
         p: "confirm",
         sid: subscriberId,
         n: nonce,
+        nl: newsletter,
         exp: Math.floor(expiresAt.getTime() / 1000),
       });
     },
@@ -100,12 +107,13 @@ export function createTokens(secret: string): Tokens {
         payload.p !== "confirm" ||
         typeof payload.sid !== "string" ||
         typeof payload.n !== "string" ||
+        typeof payload.nl !== "boolean" ||
         typeof payload.exp !== "number"
       ) {
         return { ok: false, reason: "invalid" };
       }
       if (now.getTime() >= payload.exp * 1000) return { ok: false, reason: "expired" };
-      return { ok: true, subscriberId: payload.sid, nonce: payload.n };
+      return { ok: true, subscriberId: payload.sid, nonce: payload.n, newsletter: payload.nl };
     },
 
     signManage(subscriberId) {

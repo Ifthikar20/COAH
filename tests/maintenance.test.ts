@@ -319,7 +319,7 @@ describe("overview", () => {
     });
   });
 
-  it("reads everything with a single statement and changes nothing", async () => {
+  it("reads the counts with a single statement and changes nothing when no purge is due", async () => {
     const statements: string[] = [];
     const recording: Db = {
       query: (sql, params) => {
@@ -336,8 +336,10 @@ describe("overview", () => {
 
     await service.getOverview();
 
-    expect(statements).toHaveLength(1);
-    expect(statements[0].trimStart().startsWith("select")).toBe(true);
+    // The sign-up has just run the purge, so all the overview adds is the
+    // check that none is due, and the counts.
+    expect(statements).toHaveLength(2);
+    for (const statement of statements) expect(statement.trimStart().startsWith("select")).toBe(true);
     expect(await db.query(`select * from coah_subscribers`)).toEqual(before);
   });
 });
@@ -375,6 +377,7 @@ describe("export", () => {
         created_at: joinedAt.toISOString(),
         confirmed_at: confirmedAt.toISOString(),
         unsubscribed_at: null,
+        beehiiv_state: "none",
         manage_url: `${SITE_URL}/preferences?token=${encodeURIComponent(token)}`,
         unsubscribe_url: `${SITE_URL}/unsubscribe?token=${encodeURIComponent(token)}`,
       },
@@ -408,20 +411,21 @@ describe("CSV", () => {
     created_at: "2026-12-19T12:00:00.000Z",
     confirmed_at: "2026-12-19T12:05:00.000Z",
     unsubscribed_at: null,
+    beehiiv_state: "none",
     manage_url: "https://coah.test/preferences?token=abc.def",
     unsubscribe_url: "https://coah.test/unsubscribe?token=abc.def",
   };
 
   it("writes a header and one CRLF-terminated line per row", () => {
     expect(toCsv([row])).toBe(
-      "email,status,verified,waitlist,newsletter,consent_version,source,created_at,confirmed_at,unsubscribed_at,manage_url,unsubscribe_url\r\n" +
-        `ada@example.com,active,true,true,false,${CONSENT_VERSION},home,2026-12-19T12:00:00.000Z,2026-12-19T12:05:00.000Z,,https://coah.test/preferences?token=abc.def,https://coah.test/unsubscribe?token=abc.def\r\n`,
+      "email,status,verified,waitlist,newsletter,consent_version,source,created_at,confirmed_at,unsubscribed_at,beehiiv_state,manage_url,unsubscribe_url\r\n" +
+        `ada@example.com,active,true,true,false,${CONSENT_VERSION},home,2026-12-19T12:00:00.000Z,2026-12-19T12:05:00.000Z,,none,https://coah.test/preferences?token=abc.def,https://coah.test/unsubscribe?token=abc.def\r\n`,
     );
   });
 
   it("is just the header when there is nobody to export", () => {
     expect(toCsv([]).split("\r\n")).toEqual([
-      "email,status,verified,waitlist,newsletter,consent_version,source,created_at,confirmed_at,unsubscribed_at,manage_url,unsubscribe_url",
+      "email,status,verified,waitlist,newsletter,consent_version,source,created_at,confirmed_at,unsubscribed_at,beehiiv_state,manage_url,unsubscribe_url",
       "",
     ]);
   });

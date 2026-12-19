@@ -32,8 +32,10 @@ export async function GET(request: Request): Promise<Response> {
         counts: await access.service.getOverview(),
         asOf: new Date(),
         mode: access.service.mode,
+        signupBlocker: access.service.signupBlocker,
         emailProviderConfigured: config.email !== null,
         databaseConfigured: config.databaseUrl !== null,
+        beehiiv: access.service.newsletter ? await access.service.newsletter.overview() : null,
       });
       return new Response(html, { headers: { "Content-Type": "text/html; charset=utf-8" } });
     },

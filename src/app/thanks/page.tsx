@@ -9,6 +9,7 @@ import {
 } from "@/components/flows/flow";
 import { PageShell } from "@/components/primitives";
 import { operator, retention } from "@/content/legal";
+import { ROUTES } from "@/lib/waitlist/contract";
 
 export const metadata: Metadata = {
   title: "Thanks",
@@ -44,10 +45,15 @@ function ThanksCard({ query }: { query: FlowQuery }) {
       return (
         <FlowCard title="Check your inbox.">
           <p>
-            If that address can receive mail and isn&apos;t confirmed yet, a link to confirm it is
-            on its way. The link works for {retention.confirmationLinkDays} days.
+            If that address can receive mail, isn&apos;t on the list yet and hasn&apos;t
+            unsubscribed, a link to confirm it is on its way. The link works for{" "}
+            {retention.confirmationLinkDays} days.
           </p>
           <p>Nothing changes until you confirm.</p>
+          <p className="hint">
+            If you unsubscribed before, the form doesn&apos;t email you: to come back, ask for a
+            link on the <a href={ROUTES.preferences}>Email preferences</a> page.
+          </p>
           <p className="hint">If the email doesn&apos;t arrive, check your spam folder.</p>
           <HomeAction />
         </FlowCard>

@@ -14,7 +14,7 @@
 
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Fill, LegalDocument, PageShell } from "@/components/primitives";
+import { Fill, PageShell } from "@/components/primitives";
 import {
   consent,
   legalDocuments,
@@ -31,6 +31,7 @@ import {
   DataTable,
   EmailAddress,
   ExternalLink,
+  LegalPage,
   LegalSection,
   PendingDetailsNotice,
   formatLegalDate,
@@ -100,8 +101,10 @@ const confirmationLinkPeriod = days(retention.confirmationLinkDays);
 export default function PrivacyPage() {
   return (
     <PageShell width="wide">
-      <LegalDocument title="Privacy Policy" lastUpdated={legalDocuments.privacyLastUpdated}>
+      <LegalPage title="Privacy Policy" lastUpdated={legalDocuments.privacyLastUpdated}>
         <PendingDetailsNotice values={pendingDetails} />
+
+        <Contents sections={sections} />
 
         <section aria-labelledby="in-short">
           <h2 id="in-short">In short</h2>
@@ -128,8 +131,6 @@ export default function PrivacyPage() {
             </li>
           </ul>
         </section>
-
-        <Contents sections={sections} />
 
         <LegalSection sections={sections} id="who-we-are">
           <p>
@@ -784,7 +785,7 @@ export default function PrivacyPage() {
             <EmailAddress value={operator.privacyEmail} />
           </address>
         </LegalSection>
-      </LegalDocument>
+      </LegalPage>
     </PageShell>
   );
 }

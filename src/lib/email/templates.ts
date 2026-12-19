@@ -15,7 +15,7 @@
  */
 
 import { isTodo, operator } from "@/content/legal";
-import { site, socials } from "@/content/site";
+import { site } from "@/content/site";
 import { escapeHtml } from "@/lib/html";
 import type {
   ConfirmationEmailInput,
@@ -436,18 +436,11 @@ export function confirmationEmail(input: ConfirmationEmailInput): EmailContent {
 /**
  * The receipt sent right after a successful confirmation: a record of what
  * the person signed up for and the link to change it, which a waitlist-only
- * member would otherwise not get until the community opens.
+ * member would otherwise not get until the community opens. Nothing
+ * promotional (not even our channels): waitlist-only members agreed to emails
+ * about the waitlist and nothing else.
  */
 export function welcomeEmail(input: SubscriberEmailInput): EmailContent {
-  // Channels without a URL are not live yet and are left out.
-  const channels = socials.flatMap(({ label, handle, url }) =>
-    url ? [{ label: handle ? `${label} (${handle})` : label, url }] : [],
-  );
-  const whereToFindUs: Block[] =
-    channels.length > 0
-      ? [text("In the meantime, you can find us here:"), links(...channels)]
-      : [];
-
   return render({
     subject: `You're on the ${brand} waitlist`,
     preheader: "Your email is confirmed. Here's a record of what you signed up for.",
@@ -463,7 +456,6 @@ export function welcomeEmail(input: SubscriberEmailInput): EmailContent {
       ]),
       text("Change your choices or delete your data any time:"),
       links({ label: "Open email preferences", url: input.manageUrl }),
-      ...whereToFindUs,
     ],
     reason: `You received this email because you confirmed this address for the ${brand} waitlist.`,
     privacyUrl: input.privacyUrl,

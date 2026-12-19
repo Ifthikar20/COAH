@@ -27,6 +27,8 @@ const DEFAULT_MIN_SECRET_LENGTH = 32;
 /** Guesses are rate-limited by the site, but a short password is still a weak lock on the whole list. */
 const MIN_ADMIN_PASSWORD_LENGTH = 12;
 const LINE_WIDTH = 88;
+/** The same pattern src/lib/config.ts checks BEEHIIV_PUBLICATION_ID against. */
+const BEEHIIV_PUBLICATION_ID_PATTERN = /^pub_[0-9a-fA-F-]+$/;
 
 /* ------------------------------------------------------------------ output */
 
@@ -495,8 +497,113 @@ function checkEnvironment() {
   }
 }
 
+/** Whether the Privacy Policy's provider list in src/content/legal.ts names beehiiv (the "newsletter" provider). */
+function policyListsBeehiiv(legal) {
+  const list = /\bserviceProviders\b[^=]*=\s*\[([\s\S]*?)\n\]\s*;/.exec(legal);
+  if (!list) return null;
+  // Comments are dropped first, so a commented-out entry does not count.
+  const code = list[1].replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+  return /\bid\s*:\s*"newsletter"/.test(code);
+}
+
+function checkBeehiiv() {
+  heading("4. beehiiv (optional newsletter list)");
+
+  const lookup = createLookup(loadEnvironment());
+  const apiKey = lookup("BEEHIIV_API_KEY");
+  const publicationId = lookup("BEEHIIV_PUBLICATION_ID");
+  const audience = lookup("BEEHIIV_AUDIENCE");
+  const webhookSecret = lookup("BEEHIIV_WEBHOOK_SECRET");
+  const legal = readText(LEGAL_FILE);
+  const listed = legal === null ? null : policyListsBeehiiv(legal);
+
+  if (!apiKey && !publicationId) {
+    if (listed) {
+      report(
+        "warning",
+        "The Privacy Policy names beehiiv, but the beehiiv connection is not set up",
+        `Either set BEEHIIV_API_KEY and BEEHIIV_PUBLICATION_ID, or remove the "newsletter" entry from serviceProviders in ${LEGAL_FILE}.`,
+      );
+    } else {
+      report("note", "beehiiv is not connected", 'Optional. See "Saving subscribers to beehiiv" in the README.');
+    }
+    if (webhookSecret) {
+      report("warning", "BEEHIIV_WEBHOOK_SECRET is set, but the connection is not", "The webhook only works with the connection on.");
+    }
+    return;
+  }
+
+  if (!apiKey || !publicationId) {
+    report(
+      "blocker",
+      `${apiKey ? "BEEHIIV_PUBLICATION_ID" : "BEEHIIV_API_KEY"} is missing (${apiKey ? "BEEHIIV_API_KEY" : "BEEHIIV_PUBLICATION_ID"} is set)`,
+      "The site needs both to connect to beehiiv. With only one, the connection stays off.",
+    );
+    return;
+  }
+
+  let ready = true;
+  if (looksLikePlaceholder(apiKey.value)) {
+    report("blocker", "BEEHIIV_API_KEY is still an example value", "Create an API key in beehiiv: Settings > Workspace Settings > API.");
+    ready = false;
+  } else {
+    report("ok", `BEEHIIV_API_KEY is set (from ${apiKey.from})`);
+  }
+  if (!BEEHIIV_PUBLICATION_ID_PATTERN.test(publicationId.value)) {
+    report(
+      "blocker",
+      "BEEHIIV_PUBLICATION_ID does not look like a beehiiv publication id",
+      'It starts with "pub_", for example pub_00000000-0000-0000-0000-000000000000. Copy it from Settings > Workspace Settings > API in beehiiv. The site ignores the connection until it is fixed.',
+    );
+    ready = false;
+  } else {
+    report("ok", `BEEHIIV_PUBLICATION_ID: ${publicationId.value}`);
+  }
+
+  const audienceValue = (audience?.value ?? "newsletter").toLowerCase();
+  if (audienceValue !== "newsletter" && audienceValue !== "all") {
+    report("blocker", 'BEEHIIV_AUDIENCE must be "newsletter" or "all"', "The site ignores the connection until it is fixed.");
+    ready = false;
+  } else if (audienceValue === "all") {
+    report(
+      "warning",
+      "BEEHIIV_AUDIENCE is \"all\": waitlist-only people are copied to beehiiv too",
+      "beehiiv sends every post you publish to all subscribers, and it cannot keep someone off those posts. " +
+        "People who only joined the waitlist would receive your newsletter, which they never asked for. " +
+        `Use "newsletter" unless you only ever send to a segment, and change the beehiiv entry in ${LEGAL_FILE} to say who is sent.`,
+    );
+  } else {
+    report("ok", "Only newsletter subscribers are copied to beehiiv (BEEHIIV_AUDIENCE: newsletter)");
+  }
+
+  if (!webhookSecret) {
+    report(
+      "note",
+      "No beehiiv webhook: unsubscribes made in beehiiv reach the site when the sync runs",
+      'On a paid beehiiv plan, add the webhook (README). Otherwise run the sync on a schedule, for example daily, and press "Sync now" on /admin before every send.',
+    );
+    if (!lookup("ADMIN_PASSWORD")) {
+      report("warning", "ADMIN_PASSWORD is not set, so the beehiiv sync cannot be run", "The sync is behind the same password as the overview.");
+    }
+  } else if (!/^whsec_[A-Za-z0-9+/]+={0,2}$/.test(webhookSecret.value)) {
+    report("warning", "BEEHIIV_WEBHOOK_SECRET does not look like a signing secret", 'It starts with "whsec_". The site ignores the webhook until it is fixed.');
+  } else {
+    report("ok", `BEEHIIV_WEBHOOK_SECRET is set (from ${webhookSecret.from})`);
+  }
+
+  if (ready && listed === false) {
+    report(
+      "warning",
+      "beehiiv is connected, but the Privacy Policy does not name it",
+      `beehiiv receives subscribers' email addresses, so it must be listed. Add the "newsletter" entry back to serviceProviders in ${LEGAL_FILE}.`,
+    );
+  } else if (listed === null) {
+    report("warning", `Could not read the provider list in ${LEGAL_FILE}`);
+  }
+}
+
 function printReminders() {
-  heading("4. Things only you can check");
+  heading("5. Things only you can check");
   const reminders = [
     "A lawyer has reviewed the Privacy Policy and the Terms. They are drafts, not legal advice.",
     "Your sending domain is verified at Resend and has a DMARC record (README, \"Putting it online\").",
@@ -504,6 +611,13 @@ function printReminders() {
     "After deploying: sign up with your own address, confirm, then unsubscribe, and run the one-click unsubscribe test from the README.",
     "Somebody reads the inbox that replies go to, and removes people who ask by email.",
   ];
+  const lookup = createLookup(loadEnvironment());
+  if (lookup("BEEHIIV_API_KEY")) {
+    reminders.push(
+      "In beehiiv: your postal address is set for the publication, no welcome automation is switched on for new subscribers, and open and click tracking match what the Privacy Policy says (it currently promises no tracking).",
+      "In beehiiv: after deploying, confirm a test address on the site and check that it appears in beehiiv as Active without any email from beehiiv.",
+    );
+  }
   for (const reminder of reminders) report("note", reminder);
 }
 
@@ -525,6 +639,7 @@ console.log(paint("1", "Core of a Human: launch check"));
 checkOperatorDetails();
 checkChannels();
 checkEnvironment();
+checkBeehiiv();
 printReminders();
 printSummary();
 

@@ -169,7 +169,7 @@
   --col-grid-item: 380px; /* max 400px */
   --col-grid-gap: 80px;
   --measure-statement: 80%; /* statement hero */
-  --measure-lead: 80%; /* of the content column */
+  --measure-lead: max(80%, var(--measure-body)); /* of the content column, never narrower than the body text under it */
   --measure-body: 640px;
   --measure-short: 400px;
   --measure-cta: 560px;
@@ -1919,11 +1919,21 @@ a {
   }
 }
 
+/*
+ * Each panel takes two rows of the grid (figure, then title and text) and lines
+ * them up with its neighbours (subgrid), so the titles of a row of panels start
+ * on one line however long their texts are.
+ */
+.flat-panels {
+  grid-auto-rows: 1fr auto;
+}
+
 .flat-panel {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: var(--space-40);
+  display: grid;
+  grid-row: span 2;
+  grid-template-rows: subgrid;
+  align-content: space-between;
+  row-gap: var(--space-40);
   min-height: var(--flat-panel-min-height);
   padding: var(--flat-panel-pad);
   border-radius: var(--radius-panel);
@@ -1943,6 +1953,7 @@ a {
 
 .flat-panel-body {
   display: grid;
+  align-content: start;
   gap: var(--space-12);
 }
 
@@ -2069,7 +2080,9 @@ a {
   min-height: 100svh;
   padding: var(--space-40) var(--gutter);
   border-radius: var(--radius-panel);
-  background-color: var(--color-surface);
+  /* ScrubPanel paints this colour on its scaling tile. */
+  --m-panel-bg: var(--color-surface);
+  background-color: var(--m-panel-bg);
   text-align: center;
 }
 

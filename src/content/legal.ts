@@ -39,7 +39,7 @@ export const operator = {
  * Bump this whenever any wording in `consent` changes. The version and the
  * exact wording a visitor saw are stored with their sign-up as proof of consent.
  */
-export const CONSENT_VERSION = "2026-12-19.2";
+export const CONSENT_VERSION = "2026-12-19.3";
 
 export const consent = {
   version: CONSENT_VERSION,
@@ -61,7 +61,26 @@ export const consent = {
    */
   footnote:
     "We'll send a link to confirm your address. You can withdraw your consent at any time, with the link in any email we send or on the Email preferences page. Our Privacy Policy explains how we use your email.",
+  /**
+   * The two boxes on the Email preferences page. Ticking one there is a
+   * consent of its own, recorded with this wording (label, a colon, the text).
+   * Someone who is not on the list also ticks `terms` there.
+   */
+  preferences: {
+    waitlist: {
+      label: "Waitlist",
+      text: "my place and my invitation when Core of a Human opens",
+    },
+    newsletter: {
+      label: "Newsletter",
+      text: "stories, community news and updates on what we launch, once it starts. Unsubscribe any time",
+    },
+  },
 } as const;
+
+/** A preferences-page choice as it is shown and recorded: "Label: text". */
+export const preferenceWording = (choice: { label: string; text: string }): string =>
+  `${choice.label}: ${choice.text}`;
 
 /** Dates shown at the top of the legal pages. Update when the documents change. */
 export const legalDocuments = {
@@ -79,7 +98,7 @@ export const retention = {
 
 /** A company that handles personal data for us. One row in the Privacy Policy's provider table. */
 export type ServiceProvider = {
-  id: "hosting" | "database" | "email";
+  id: "hosting" | "database" | "email" | "newsletter";
   /** What the provider does for us. */
   role: string;
   /** Legal name of the company. */
@@ -132,6 +151,26 @@ export const serviceProviders: readonly ServiceProvider[] = [
     // Check Resend's listing on dataprivacyframework.gov and its data processing addendum before launch.
     transferSafeguard:
       "EU-US Data Privacy Framework with the UK Extension, backed by Standard Contractual Clauses",
+  },
+  /*
+   * beehiiv keeps the newsletter list and sends the newsletter (README,
+   * "Saving subscribers to beehiiv"). Remove this entry if you do not connect
+   * beehiiv; `npm run check:launch` warns when this entry and the
+   * BEEHIIV_API_KEY / BEEHIIV_PUBLICATION_ID settings disagree. If you set
+   * BEEHIIV_AUDIENCE=all, change `data` to say that everyone on the list is
+   * sent, not only newsletter subscribers.
+   */
+  {
+    id: "newsletter",
+    role: "Keeps the newsletter mailing list and sends the newsletter",
+    company: todo('legal name of beehiiv, as stated in its terms, for example: "Beehiiv Inc."'),
+    location: "United States",
+    data:
+      "If you opted in to the newsletter, and only after you have joined: your email address, that you signed up on this site, and whether you are subscribed. It also has the content of each newsletter issue it sends you and its delivery records. It is used only to send you the newsletter and to honour your unsubscribe.",
+    keeps: todo("how long beehiiv keeps subscriber data and delivery records after someone unsubscribes or is deleted"),
+    transferSafeguard: todo(
+      "transfer safeguard for beehiiv, from its data processing agreement, for example: Standard Contractual Clauses",
+    ),
   },
 ];
 

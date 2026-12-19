@@ -32,6 +32,10 @@ beforeEach(() => {
     "NEXT_PUBLIC_SITE_URL",
     "VERCEL_URL",
     "PORT",
+    "BEEHIIV_API_KEY",
+    "BEEHIIV_PUBLICATION_ID",
+    "BEEHIIV_AUDIENCE",
+    "BEEHIIV_WEBHOOK_SECRET",
   ]) {
     vi.stubEnv(name, "");
   }
@@ -94,6 +98,39 @@ describe("getWaitlistService in development", () => {
     // deferred welcome email is sent on the spot instead of being dropped.
     expect(await service.confirm(token)).toEqual({ state: "confirmed" });
     expect(outbox().map((message) => message.category).sort()).toEqual(["confirm", "welcome"]);
+  });
+
+  it("leaves the beehiiv connection off unless both of its settings are present", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    const service = await getWaitlistService();
+    expect(service.newsletter).toBeNull();
+
+    await service.signup({
+      email: "dev@example.com",
+      newsletter: true,
+      consentVersion: CONSENT_VERSION,
+      source: "home",
+      ip: "127.0.0.1",
+      userAgent: "wiring-test",
+    });
+    const link = /http:\/\/localhost:3000\/confirm\?token=([A-Za-z0-9._%-]+)/.exec(outbox()[0].text);
+    expect(await service.confirm(decodeURIComponent(link?.[1] ?? ""))).toEqual({ state: "confirmed" });
+
+    const db = await globalForDb.__coahDb;
+    const [jobs] = (await db?.query<{ n: number }>(`select count(*)::int as n from coah_beehiiv_jobs`)) ?? [];
+    expect(jobs?.n).toBe(0);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("connects to beehiiv when the API key and the publication id are set", async () => {
+    vi.stubEnv("BEEHIIV_API_KEY", "bh_key");
+    vi.stubEnv("BEEHIIV_PUBLICATION_ID", "pub_00000000-0000-4000-8000-000000000001");
+    vi.stubEnv("BEEHIIV_AUDIENCE", "all");
+
+    const service = await getWaitlistService();
+
+    expect(service.newsletter?.audience).toBe("all");
+    expect(service.newsletter?.webhookEnabled).toBe(false);
   });
 
   it("builds the service once", async () => {

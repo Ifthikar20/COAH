@@ -74,9 +74,6 @@ const urlsIn = (text: string): string[] => text.match(/https?:\/\/\S+/g) ?? [];
 /** Hard-wrapped text as one line, to compare sentences wherever the line breaks fall. */
 const unwrap = (text: string): string => text.replace(/\s+/g, " ");
 
-// Read from the site content, so these tests keep following it when a channel goes live.
-const liveChannelUrls = socials.flatMap((channel) => (channel.url ? [channel.url] : []));
-const upcomingChannels = socials.filter((channel) => channel.url === null);
 
 type Case = {
   name: string;
@@ -168,10 +165,9 @@ describe.each(allCases)("$name", ({ email, urls, newsletter, statesNewsletterCho
     expect(email.text).not.toContain("http://");
   });
 
-  it("links only to the URLs it was given and to the live channels, unchanged", () => {
-    const allowed = [...urls, ...liveChannelUrls];
-    for (const href of hrefs(email.html)) expect(allowed).toContain(href);
-    for (const url of urlsIn(email.text)) expect(allowed).toContain(url);
+  it("links only to the URLs it was given, unchanged", () => {
+    for (const href of hrefs(email.html)) expect(urls).toContain(href);
+    for (const url of urlsIn(email.text)) expect(urls).toContain(url);
   });
 
   it("never prints an unfilled placeholder or a stray value", () => {
@@ -462,17 +458,6 @@ describe("emails to subscribers", () => {
     expect(text).not.toContain("Newsletter: no");
   });
 
-  it("welcome: points to the channels that are live, and only those", () => {
-    const email = welcomeEmail({ ...subscriber, newsletter: false });
-    for (const url of liveChannelUrls) {
-      expect(hrefs(email.html)).toContain(url);
-      expect(email.text.split("\n")).toContain(url);
-    }
-    for (const channel of upcomingChannels) {
-      expect(email.html).not.toContain(channel.label);
-      expect(email.text).not.toContain(channel.label);
-    }
-  });
 
   it("already subscribed: reassures, offers the preferences link and asks for nothing", () => {
     const email = alreadySubscribedEmail({ ...subscriber, newsletter: false });
@@ -500,54 +485,36 @@ describe("emails to subscribers", () => {
   });
 });
 
-/** The channel list comes from src/content/site.ts, so its edge cases are tested with a stand-in. */
-describe("welcome: where to find us", () => {
+/**
+ * Waitlist-only members agreed to emails about the waitlist and nothing else,
+ * so the receipt stays free of promotion even once channels are live.
+ */
+describe("welcome: nothing promotional", () => {
   afterEach(() => {
     vi.doUnmock("@/content/site");
     vi.resetModules();
   });
 
-  async function welcomeWithChannels(channels: SocialChannel[]): Promise<EmailContent> {
+  it("names no channel, even when channels are live", async () => {
+    const channels: SocialChannel[] = [
+      { id: "x", label: "X", handle: "@example", url: "https://x.com/example" },
+      { id: "youtube", label: "YouTube", handle: null, url: "https://youtube.com/@example" },
+    ];
     vi.resetModules();
     vi.doMock("@/content/site", async (importOriginal) => {
       const actual = await importOriginal<typeof import("@/content/site")>();
       return { ...actual, socials: channels };
     });
     const templates = await import("@/lib/email/templates");
-    return templates.welcomeEmail({ ...subscriber, newsletter: false });
-  }
+    const email = templates.welcomeEmail({ ...subscriber, newsletter: false });
 
-  it("lists every live channel, each with its own link", async () => {
-    const email = await welcomeWithChannels([
-      { id: "x", label: "X", handle: "@example", url: "https://x.com/example" },
-      { id: "youtube", label: "YouTube", handle: null, url: "https://youtube.com/@example" },
-      { id: "tiktok", label: "TikTok", handle: null, url: null },
-    ]);
-    expect(hrefs(email.html)).toEqual([
-      manageUrl,
-      "https://x.com/example",
-      "https://youtube.com/@example",
-      privacyUrl,
-      unsubscribeUrl,
-      manageUrl,
-    ]);
-    expect(email.html).toContain(">X (@example)</a>");
-    expect(email.html).toContain(">YouTube</a>");
-    expect(email.text).toContain(
-      "\n\nX (@example):\nhttps://x.com/example\n\nYouTube:\nhttps://youtube.com/@example\n\n",
-    );
-    expect(email.html).not.toContain("TikTok");
-    expect(email.text).not.toContain("TikTok");
-  });
-
-  it("says nothing about channels while none is live", async () => {
-    const email = await welcomeWithChannels([
-      { id: "x", label: "X", handle: "@example", url: null },
-    ]);
     expect(hrefs(email.html)).toEqual([manageUrl, privacyUrl, unsubscribeUrl, manageUrl]);
     expect(urlsIn(email.text)).toEqual([manageUrl, privacyUrl, unsubscribeUrl, manageUrl]);
-    expect(email.text).not.toContain("find us");
-    expect(email.text).not.toContain("@example");
+    for (const part of [email.subject, email.html, email.text]) {
+      expect(part).not.toMatch(/find us|follow/i);
+      expect(part).not.toContain("@example");
+      expect(part).not.toContain("YouTube");
+    }
   });
 });
 
@@ -594,7 +561,7 @@ describe("escaping", () => {
     // The whole URL stays inside the attribute: decoding each href gives it back unchanged.
     const links = hrefs(email.html);
     expect(links).toContain(hostile);
-    for (const href of links) expect([hostile, ...liveChannelUrls]).toContain(href);
+    for (const href of links) expect(href).toBe(hostile);
 
     const elements = [...email.html.matchAll(/<([a-z][a-z0-9]*)/gi)].map((match) => match[1]);
     for (const element of new Set(elements)) expect(ownElements).toContain(element);
