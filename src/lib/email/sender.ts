@@ -8,6 +8,11 @@ import { maskEmail } from "@/lib/validation";
 import { EmailSendError, type EmailSender, type OutgoingEmail } from "./types";
 
 const RESEND_ENDPOINT = "https://api.resend.com/emails";
+/**
+ * Resend turns away API calls that carry no User-Agent (HTTP 403), and not
+ * every runtime's fetch adds one. Its SDKs send their own; this is ours.
+ */
+const USER_AGENT = "coah-site/1.0";
 const SEND_TIMEOUT_MS = 10_000;
 const ERROR_BODY_MAX_LENGTH = 300;
 
@@ -23,6 +28,7 @@ export function createResendSender(config: EmailConfig): EmailSender {
           headers: {
             Authorization: `Bearer ${config.apiKey}`,
             "Content-Type": "application/json",
+            "User-Agent": USER_AGENT,
             ...(message.idempotencyKey ? { "Idempotency-Key": message.idempotencyKey } : {}),
           },
           body: JSON.stringify({

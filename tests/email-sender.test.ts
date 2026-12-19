@@ -74,6 +74,7 @@ describe("Resend sender", () => {
     expect(init.headers).toEqual({
       Authorization: `Bearer ${API_KEY}`,
       "Content-Type": "application/json",
+      "User-Agent": "coah-site/1.0",
       "Idempotency-Key": "welcome/123/456",
     });
     expect(init.signal).toBeInstanceOf(AbortSignal);
@@ -86,6 +87,13 @@ describe("Resend sender", () => {
       headers: message.headers,
       tags: [{ name: "category", value: "welcome" }],
     });
+  });
+
+  it("always identifies itself: Resend refuses API calls without a User-Agent", async () => {
+    await createResendSender(config).send(message);
+
+    const userAgent = new Headers(lastRequest().init.headers).get("user-agent");
+    expect(userAgent).toMatch(/^[\w-]+\/\d+(\.\d+)*$/);
   });
 
   it("adds reply_to only when one is configured", async () => {
@@ -111,6 +119,7 @@ describe("Resend sender", () => {
     expect(init.headers).toEqual({
       Authorization: `Bearer ${API_KEY}`,
       "Content-Type": "application/json",
+      "User-Agent": "coah-site/1.0",
     });
     expect(body).not.toHaveProperty("headers");
     expect(body.tags).toEqual([{ name: "category", value: "confirm" }]);

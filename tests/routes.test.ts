@@ -14,6 +14,7 @@ import {
 // GET handlers call it first; here the handlers are called directly.
 vi.mock("next/server", () => ({ connection: async () => {} }));
 
+import { GET as adminGet } from "@/app/admin/route";
 import { GET as exportGet } from "@/app/api/admin/export/route";
 import { POST as confirmPost } from "@/app/api/confirm/route";
 import { POST as erasePost } from "@/app/api/erase/route";
@@ -281,6 +282,61 @@ describe("POST /api/waitlist with JSON", () => {
     expect(fixture.sender.sent.map((message) => [message.to, message.category])).toEqual([
       ["member@example.com", "already_subscribed"],
       ["stranger@example.com", "confirm"],
+    ]);
+  });
+
+  it("answers identically when a member's address is entered again the same day, and sends nothing more", async () => {
+    await subscriber("member@example.com");
+    const request = (): Request =>
+      jsonRequest(WAITLIST_ENDPOINT, signupJson({ [FIELD.email]: "member@example.com" }));
+
+    const first = await waitlistPost(request());
+    fixture.clock.advance(HOUR);
+    const second = await waitlistPost(request());
+
+    expect(await snapshot(second)).toEqual(await snapshot(first));
+    expect(fixture.sender.sent.map((message) => message.category)).toEqual(["already_subscribed"]);
+  });
+
+  it("stores where the form was submitted from, and shows it in the export", async () => {
+    vi.stubEnv("ADMIN_PASSWORD", "export-password");
+    const signUpFrom = async (email: string, source: Record<string, unknown>): Promise<void> => {
+      const response = await waitlistPost(
+        jsonRequest(WAITLIST_ENDPOINT, signupJson({ [FIELD.email]: email, ...source })),
+      );
+      expect(response.status).toBe(200);
+      await fixture.service.confirm(tokenFrom(fixture.sender.sent.at(-1)!, "confirm"));
+      fixture.clock.advance(HOUR);
+    };
+    await signUpFrom("home@example.com", { [FIELD.source]: "home" });
+    await signUpFrom("newsletter@example.com", { [FIELD.source]: "newsletter" });
+    // Over-long and missing values are cut or left empty, never rejected.
+    await signUpFrom("long@example.com", { [FIELD.source]: `page-${"x".repeat(200)}` });
+    await signUpFrom("none@example.com", { [FIELD.source]: undefined });
+    // A plain HTML form post carries the field the same way.
+    const form = await waitlistPost(
+      formRequest(WAITLIST_ENDPOINT, signupForm({ [FIELD.email]: "form@example.com", [FIELD.source]: "about" })),
+    );
+    expect(locationOf(form)).toBe("/thanks?status=confirmation_sent");
+    await fixture.service.confirm(tokenFrom(fixture.sender.sent.at(-1)!, "confirm"));
+
+    expect(await getByEmail(db, "newsletter@example.com")).toMatchObject({ source: "newsletter" });
+    const events = await eventsFor(db, "newsletter@example.com");
+    expect(events.find((event) => event.type === "signup_requested")).toMatchObject({
+      detail: { source: "newsletter" },
+    });
+
+    const authorization = `Basic ${Buffer.from("owner:export-password", "utf8").toString("base64")}`;
+    const csv = await (await exportGet(getRequest("/api/admin/export", { authorization }))).text();
+    const [header, ...lines] = csv.split("\r\n").slice(0, -1);
+    const sourceColumn = header.split(",").indexOf("source");
+    expect(sourceColumn).toBeGreaterThan(0);
+    expect(lines.map((line) => [line.split(",")[0], line.split(",")[sourceColumn]])).toEqual([
+      ["home@example.com", "home"],
+      ["newsletter@example.com", "newsletter"],
+      ["long@example.com", `page-${"x".repeat(59)}`],
+      ["none@example.com", ""],
+      ["form@example.com", "about"],
     ]);
   });
 
@@ -626,6 +682,95 @@ describe("/api/unsubscribe", () => {
     expect((await eventsFor(db, EMAIL)).filter((event) => event.type === "unsubscribed")).toHaveLength(1);
   });
 
+  it("honours a one-click POST whose body is missing or is not the expected pair", async () => {
+    const url = (token: string): string => `${ORIGIN}${oneClickUrl(token)}`;
+    const requests: Array<[string, (token: string) => Request]> = [
+      ["no body at all", (token) => new Request(url(token), { method: "POST" })],
+      [
+        "an empty form",
+        (token) =>
+          new Request(url(token), {
+            method: "POST",
+            headers: { "content-type": "application/x-www-form-urlencoded" },
+            body: "",
+          }),
+      ],
+      ["another value", (token) => formRequest(oneClickUrl(token), { "List-Unsubscribe": "Yes" })],
+      ["JSON", (token) => jsonRequest(oneClickUrl(token), { hello: "world" })],
+      ["unparseable JSON", (token) => jsonRequest(oneClickUrl(token), "{not json")],
+      [
+        "text",
+        (token) =>
+          new Request(url(token), {
+            method: "POST",
+            headers: { "content-type": "text/plain" },
+            body: "List-Unsubscribe=One-Click",
+          }),
+      ],
+      ["a body over the size cap", (token) => formRequest(oneClickUrl(token), { junk: "x".repeat(20_000) })],
+      // The token in the URL is the one that counts, whatever the body claims.
+      ["a different token in the body", (token) => formRequest(oneClickUrl(token), { token: "garbage" })],
+    ];
+
+    for (const [name, build] of requests) {
+      const email = `${name.toLowerCase().replaceAll(/[^a-z]+/g, "-")}@example.com`;
+      const token = await subscriber(email);
+
+      const response = await unsubscribePost(build(token));
+
+      expect(response.status, name).toBe(200);
+      expect(response.headers.get("content-type"), name).toBe("text/plain; charset=utf-8");
+      expect(response.headers.get("location"), name).toBeNull();
+      expect(response.headers.get("set-cookie"), name).toBeNull();
+      expect(await getByEmail(db, email), name).toMatchObject({ status: "unsubscribed" });
+      expect((await eventsFor(db, email)).at(-1), name).toMatchObject({
+        detail: { method: "one_click" },
+      });
+    }
+  });
+
+  it("answers a one-click POST with 200 after the record has been deleted", async () => {
+    const token = await subscriber();
+    await fixture.service.erase(token);
+
+    const response = await unsubscribePost(
+      formRequest(oneClickUrl(token), { "List-Unsubscribe": "One-Click" }),
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("location")).toBeNull();
+    expect(await countRows(db, "coah_subscribers")).toBe(0);
+  });
+
+  it("removes a sign-up that was never confirmed, for a one-click POST and for our own page", async () => {
+    const signUp = async (email: string): Promise<string> => {
+      await fixture.service.signup({
+        email,
+        newsletter: true,
+        consentVersion: CONSENT_VERSION,
+        source: "home",
+        ip: null,
+        userAgent: null,
+      });
+      return tokenFrom(fixture.sender.sent.at(-1)!, "unsubscribe");
+    };
+
+    const oneClick = await unsubscribePost(
+      formRequest(oneClickUrl(await signUp("typed-by-someone@example.com")), {}),
+    );
+    expect(oneClick.status).toBe(200);
+    expect(await findByEmail(db, "typed-by-someone@example.com")).toBeUndefined();
+
+    // From the page there is no record left, so no link to offer "Delete my data as well" with.
+    const token = await signUp("not-me@example.com");
+    for (let press = 0; press < 2; press += 1) {
+      const fromPage = await unsubscribePost(formRequest("/api/unsubscribe", { token }));
+      expect(locationOf(fromPage)).toBe("/unsubscribe?state=unsubscribed");
+    }
+    expect(await findByEmail(db, "not-me@example.com")).toBeUndefined();
+    expect(await countRows(db, "coah_consent_events")).toBe(0);
+  });
+
   it("answers a one-click POST with a bad or missing token with 400 text", async () => {
     const token = await subscriber();
 
@@ -636,8 +781,15 @@ describe("/api/unsubscribe", () => {
     const missing = await unsubscribePost(
       formRequest("/api/unsubscribe", { "List-Unsubscribe": "One-Click", token }),
     );
+    const empty = await unsubscribePost(
+      formRequest("/api/unsubscribe?token=", { "List-Unsubscribe": "One-Click" }),
+    );
+    // A token in the URL makes it a mail provider's request even with no body: never a redirect.
+    const bare = await unsubscribePost(
+      new Request(`${ORIGIN}/api/unsubscribe?token=garbage`, { method: "POST" }),
+    );
 
-    for (const response of [bad, missing]) {
+    for (const response of [bad, missing, empty, bare]) {
       expect(response.status).toBe(400);
       expect(response.headers.get("content-type")).toBe("text/plain; charset=utf-8");
       expect(response.headers.get("location")).toBeNull();
@@ -660,16 +812,34 @@ describe("/api/unsubscribe", () => {
     );
     expect(unavailable.status).toBe(503);
     expect(unavailable.headers.get("content-type")).toBe("text/plain; charset=utf-8");
+
+    // The same holds when the request has no body to recognise it by.
+    broken();
+    const bare = await unsubscribePost(
+      new Request(`${ORIGIN}/api/unsubscribe?token=x`, { method: "POST" }),
+    );
+    expect(bare.status).toBe(500);
+    expect(bare.headers.get("location")).toBeNull();
   });
 
-  it("handles the button on our own unsubscribe page with a redirect", async () => {
+  it("handles the button on our own unsubscribe page with a redirect that keeps the link", async () => {
     const token = await subscriber(EMAIL, true);
 
     const response = await unsubscribePost(formRequest("/api/unsubscribe", { token }));
 
-    expect(locationOf(response)).toBe("/unsubscribe?state=unsubscribed");
+    // The page uses the link to offer "Delete my data as well".
+    expect(locationOf(response)).toBe(
+      `/unsubscribe?state=unsubscribed&token=${encodeURIComponent(token)}`,
+    );
     expect(await getByEmail(db, EMAIL)).toMatchObject({ status: "unsubscribed" });
     expect((await eventsFor(db, EMAIL)).at(-1)).toMatchObject({ detail: { method: "link" } });
+
+    // Pressing the button again changes nothing and lands on the same page.
+    const again = await unsubscribePost(multipartRequest("/api/unsubscribe", { token }));
+    expect(locationOf(again)).toBe(
+      `/unsubscribe?state=unsubscribed&token=${encodeURIComponent(token)}`,
+    );
+    expect((await eventsFor(db, EMAIL)).filter((event) => event.type === "unsubscribed")).toHaveLength(1);
   });
 
   it("redirects our own page to state=invalid for a bad token, and to the failure when broken", async () => {
@@ -745,8 +915,27 @@ describe("POST /api/preferences", () => {
 
     const response = await preferencesPost(formRequest("/api/preferences", { token }));
 
-    expect(locationOf(response)).toBe("/unsubscribe?state=unsubscribed");
+    expect(locationOf(response)).toBe(
+      `/unsubscribe?state=unsubscribed&token=${encodeURIComponent(token)}`,
+    );
     expect(await getByEmail(db, EMAIL)).toMatchObject({ status: "unsubscribed" });
+  });
+
+  it("removes a sign-up that was never confirmed when everything is unticked", async () => {
+    await fixture.service.signup({
+      email: EMAIL,
+      newsletter: false,
+      consentVersion: CONSENT_VERSION,
+      source: "home",
+      ip: null,
+      userAgent: null,
+    });
+    const token = tokenFrom(fixture.sender.sent[0], "unsubscribe");
+
+    const response = await preferencesPost(formRequest("/api/preferences", { token }));
+
+    expect(locationOf(response)).toBe("/unsubscribe?state=unsubscribed");
+    expect(await findByEmail(db, EMAIL)).toBeUndefined();
   });
 
   it("redirects to state=invalid without a valid link", async () => {
@@ -1030,5 +1219,231 @@ describe("GET /api/admin/export", () => {
     vi.stubEnv("ADMIN_PASSWORD", PASSWORD);
     const unavailable = await exportGet(getRequest("/api/admin/export", basic(PASSWORD)));
     expect(unavailable.status).toBe(503);
+  });
+});
+
+// ------------------------------------------------------------- GET /admin
+
+describe("GET /admin", () => {
+  const PASSWORD = "correct horse: battery staple ü";
+  const basic = (password: string, user = "owner"): Record<string, string> => ({
+    authorization: `Basic ${Buffer.from(`${user}:${password}`, "utf8").toString("base64")}`,
+  });
+  const overview = (headers: Record<string, string> = basic(PASSWORD)): Promise<Response> =>
+    adminGet(getRequest("/admin", headers));
+
+  /** Every answer from this address, whatever it is, stays out of caches and search engines. */
+  function expectPrivate(response: Response): void {
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(response.headers.get("x-robots-tag")).toBe("noindex, nofollow");
+  }
+
+  /** The number shown next to a label in one of the page's tables. */
+  function shown(html: string, label: string): string | undefined {
+    const row = new RegExp(`<th scope="row">${label}<small[^>]*>[^<]*</small></th><td class="[a-z]+">([^<]*)</td>`);
+    return row.exec(html)?.[1];
+  }
+
+  it("does not exist while no admin password is set", async () => {
+    vi.stubEnv("ADMIN_PASSWORD", "");
+
+    const response = await overview(basic("anything"));
+
+    expect(response.status).toBe(404);
+    expect(response.headers.get("www-authenticate")).toBeNull();
+    expectPrivate(response);
+  });
+
+  it("asks for credentials, with the same realm as the export", async () => {
+    vi.stubEnv("ADMIN_PASSWORD", PASSWORD);
+
+    const response = await overview({});
+    const exportResponse = await exportGet(getRequest("/api/admin/export"));
+
+    expect(response.status).toBe(401);
+    expect(response.headers.get("www-authenticate")).toBe(
+      'Basic realm="Core of a Human admin", charset="UTF-8"',
+    );
+    // One realm, so a browser that knows the password for one uses it for the other.
+    expect(exportResponse.headers.get("www-authenticate")).toBe(
+      response.headers.get("www-authenticate"),
+    );
+    expect(response.headers.get("content-type")).toBe("text/plain; charset=utf-8");
+    expectPrivate(response);
+  });
+
+  it("rejects a wrong password without showing anything", async () => {
+    vi.stubEnv("ADMIN_PASSWORD", PASSWORD);
+    await subscriber();
+
+    for (const wrong of ["", "nope", PASSWORD.slice(0, -1), `${PASSWORD} `]) {
+      const response = await overview(basic(wrong));
+      expect(response.status).toBe(401);
+      expect(response.headers.get("www-authenticate")).toContain("Basic");
+      expect(await response.text()).toBe("Authentication required.\n");
+      expectPrivate(response);
+    }
+  });
+
+  it("shows the counts for the right password, and never an email address", async () => {
+    vi.stubEnv("ADMIN_PASSWORD", PASSWORD);
+    await subscriber("member@example.com", true);
+    await subscriber("quiet@example.com");
+    const leaver = await subscriber("leaver@example.com", true);
+    await fixture.service.unsubscribeAll(leaver, "link");
+    await fixture.service.signup({
+      email: "pending@example.com",
+      newsletter: true,
+      consentVersion: CONSENT_VERSION,
+      source: "home",
+      ip: null,
+      userAgent: null,
+    });
+
+    const response = await overview(basic(PASSWORD, "anyone"));
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toBe("text/html; charset=utf-8");
+    expectPrivate(response);
+
+    const html = await response.text();
+    expect(html.startsWith("<!DOCTYPE html>")).toBe(true);
+    expect(shown(html, "On the list")).toBe("2");
+    expect(shown(html, "Newsletter")).toBe("1");
+    expect(shown(html, "Waiting to confirm")).toBe("1");
+    expect(shown(html, "Unsubscribed")).toBe("1");
+    expect(shown(html, "Last 7 days")).toBe("3");
+    expect(shown(html, "Last 30 days")).toBe("3");
+
+    // Numbers only: no address, in full or in part.
+    expect(html).not.toMatch(/\S@\S/);
+    for (const name of ["member", "quiet", "leaver", "pending@"]) expect(html).not.toContain(name);
+  });
+
+  it("is one self-contained document: no scripts, nothing loaded from anywhere", async () => {
+    vi.stubEnv("ADMIN_PASSWORD", PASSWORD);
+
+    const html = await (await overview()).text();
+
+    expect(html).not.toMatch(/<(script|img|link|iframe|object|embed|form|input|button|base)\b/i);
+    expect(html).not.toMatch(/\b(src|srcset|action)\s*=/i);
+    expect(html).not.toMatch(/https?:|url\(|@import|\bon[a-z]+\s*=/i);
+    expect(html).toContain('<meta name="robots" content="noindex, nofollow">');
+    expect(html).toContain('<meta name="referrer" content="no-referrer">');
+    // Its own policy allows the inline stylesheet and nothing else.
+    expect(html).toContain(
+      `<meta http-equiv="Content-Security-Policy" content="default-src &#39;none&#39;; style-src &#39;unsafe-inline&#39;; base-uri &#39;none&#39;; form-action &#39;none&#39;">`,
+    );
+    // The only links are the two downloads, on this site.
+    expect([...html.matchAll(/href="([^"]*)"/g)].map((match) => match[1])).toEqual([
+      "/api/admin/export",
+      "/api/admin/export?include=all",
+    ]);
+  });
+
+  it("links to downloads that work with the same password", async () => {
+    vi.stubEnv("ADMIN_PASSWORD", PASSWORD);
+    await subscriber("member@example.com");
+    const html = await (await overview()).text();
+
+    for (const [, href] of html.matchAll(/href="([^"]*)"/g)) {
+      const download = await exportGet(getRequest(href, basic(PASSWORD)));
+      expect(download.status).toBe(200);
+      expect(download.headers.get("content-type")).toBe("text/csv; charset=utf-8");
+      expect(await download.text()).toContain("member@example.com");
+    }
+  });
+
+  it("says whether confirmation emails and the database are set up", async () => {
+    vi.stubEnv("ADMIN_PASSWORD", PASSWORD);
+    vi.stubEnv("RESEND_API_KEY", "");
+    vi.stubEnv("EMAIL_FROM", "");
+    vi.stubEnv("DATABASE_URL", "");
+    vi.stubEnv("POSTGRES_URL", "");
+
+    const development = await (await overview()).text();
+    expect(shown(development, "Confirmation emails")).toBe("Test mode");
+    expect(shown(development, "Database")).toBe("Test mode");
+    expect(development).toContain("Set RESEND_API_KEY and EMAIL_FROM to send them.");
+    expect(development).toContain("Set DATABASE_URL before launch.");
+
+    // No sender at all: addresses are added as typed.
+    setWaitlistServiceForTests(createTestService(db, { emails: false }).service);
+    expect(shown(await (await overview()).text(), "Confirmation emails")).toBe("Off");
+
+    setWaitlistServiceForTests(fixture.service);
+    vi.stubEnv("RESEND_API_KEY", "re_test_key");
+    vi.stubEnv("EMAIL_FROM", "Core of a Human <hello@coah.test>");
+    vi.stubEnv("DATABASE_URL", "postgres://user:secret@db.coah.test/coah");
+    const production = await (await overview()).text();
+    expect(shown(production, "Confirmation emails")).toBe("On");
+    expect(shown(production, "Database")).toBe("Connected");
+    // Settings are described, never printed.
+    for (const secret of ["re_test_key", "hello@coah.test", "secret", "db.coah.test"]) {
+      expect(production).not.toContain(secret);
+    }
+  });
+
+  it("shares the lockout with the export: ten wrong passwords on either close both", async () => {
+    vi.stubEnv("ADMIN_PASSWORD", PASSWORD);
+
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      expect((await overview(basic(`guess-${attempt}`))).status).toBe(401);
+      expect(
+        (await exportGet(getRequest("/api/admin/export", basic(`guess-${attempt}`)))).status,
+      ).toBe(401);
+    }
+
+    const blockedOverview = await overview();
+    const blockedExport = await exportGet(getRequest("/api/admin/export", basic(PASSWORD)));
+    for (const response of [blockedOverview, blockedExport]) {
+      expect(response.status).toBe(429);
+      expect(response.headers.get("retry-after")).toBe("900");
+      expect(await response.text()).toBe("Too many attempts. Try again later.\n");
+    }
+    expectPrivate(blockedOverview);
+
+    // Another client is unaffected, and the lock ends with the window.
+    expect((await overview({ ...basic(PASSWORD), "x-forwarded-for": "198.51.100.77" })).status).toBe(200);
+    fixture.clock.advance(15 * 60 * 1000);
+    expect((await overview()).status).toBe(200);
+  });
+
+  it("does not count successful logins or requests without credentials", async () => {
+    vi.stubEnv("ADMIN_PASSWORD", PASSWORD);
+
+    for (let attempt = 0; attempt < 15; attempt += 1) {
+      expect((await overview()).status).toBe(200);
+      expect((await overview({})).status).toBe(401);
+      expect((await overview({ authorization: "Bearer abc" })).status).toBe(401);
+    }
+  });
+
+  it("changes nothing: it is a read", async () => {
+    vi.stubEnv("ADMIN_PASSWORD", PASSWORD);
+    await subscriber();
+    const before = [await getByEmail(db, EMAIL), await eventsFor(db, EMAIL)];
+
+    await overview();
+
+    expect([await getByEmail(db, EMAIL), await eventsFor(db, EMAIL)]).toEqual(before);
+    expect(fixture.sender.sent).toHaveLength(0);
+  });
+
+  it("answers with plain errors when something breaks", async () => {
+    vi.stubEnv("ADMIN_PASSWORD", PASSWORD);
+
+    broken();
+    const failed = await overview();
+    expect(failed.status).toBe(500);
+    expect(failed.headers.get("content-type")).toBe("text/plain; charset=utf-8");
+    expect(await failed.text()).toBe("The overview failed.\n");
+    expectPrivate(failed);
+
+    unconfigured();
+    vi.stubEnv("ADMIN_PASSWORD", PASSWORD);
+    const unavailable = await overview();
+    expect(unavailable.status).toBe(503);
+    expectPrivate(unavailable);
   });
 });

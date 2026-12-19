@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { retention } from "@/content/legal";
+import { CONSENT_VERSION, retention } from "@/content/legal";
 import type { Db } from "@/lib/db";
 import { hitRateLimit, refundRateLimit } from "@/lib/ratelimit";
 import { toCsv, type SubscriberExportRow } from "@/lib/waitlist/service";
@@ -172,14 +172,16 @@ describe("retention purge", () => {
     const { service, clock } = createTestService(db);
     await service.signup(signupInput({ email: "again@example.com" }));
 
-    clock.advance(20 * DAY);
+    // Two days before the first request would be purged, the address asks again.
+    clock.advance((retention.unconfirmedDays - 2) * DAY);
     await service.signup(signupInput({ email: "again@example.com" }));
 
-    clock.advance(20 * DAY);
+    // Well past the first request's deadline, but not the second's.
+    clock.advance((retention.unconfirmedDays - 2) * DAY);
     expect(await service.purgeStale()).toMatchObject({ ran: true, pendingRemoved: 0 });
     expect(await findByEmail(db, "again@example.com")).toMatchObject({ status: "pending" });
 
-    clock.advance(11 * DAY);
+    clock.advance(2 * DAY + SECOND);
     expect(await service.purgeStale()).toMatchObject({ ran: true, pendingRemoved: 1 });
   });
 
@@ -234,6 +236,109 @@ describe("retention purge", () => {
 
     expect(await findByEmail(db, "stale@example.com")).toBeUndefined();
     expect(await findByEmail(db, "new@example.com")).toMatchObject({ status: "pending" });
+  });
+});
+
+describe("overview", () => {
+  it("is all zeroes for an empty list", async () => {
+    const { service } = createTestService(db);
+
+    expect(await service.getOverview()).toEqual({
+      pending: 0,
+      active: 0,
+      unsubscribed: 0,
+      newsletter: 0,
+      confirmedLast7Days: 0,
+      confirmedLast30Days: 0,
+    });
+  });
+
+  it("counts people by status, newsletter opt-ins and recent confirmations", async () => {
+    const { service, sender, clock } = createTestService(db);
+    let client = 0;
+    /** Signs up; confirms too unless told not to. Returns the manage token. */
+    const signUp = async (
+      email: string,
+      options: { newsletter?: boolean; confirm?: boolean } = {},
+    ): Promise<string> => {
+      client += 1;
+      await service.signup(
+        signupInput({ email, newsletter: options.newsletter ?? false, ip: `203.0.113.${client}` }),
+      );
+      const message = sender.sent[sender.sent.length - 1];
+      if (options.confirm !== false) await service.confirm(tokenFrom(message, "confirm"));
+      return tokenFrom(message, "unsubscribe");
+    };
+
+    // 40 days ago: outside both windows.
+    await signUp("old@example.com", { newsletter: true });
+    clock.advance(10 * DAY);
+    // 30 days ago to the second: still inside the 30-day window.
+    await signUp("edge@example.com");
+    clock.advance(20 * DAY);
+    // 10 days ago: within 30 days only. Unsubscribed since, which does not undo the confirmation.
+    const leaver = await signUp("leaver@example.com", { newsletter: true });
+    await service.unsubscribeAll(leaver, "link");
+    clock.advance(3 * DAY + SECOND);
+    // Will be one second inside the 7-day window when the counts are read.
+    await signUp("recent@example.com", { newsletter: true });
+    clock.advance(7 * DAY - SECOND);
+    await signUp("today@example.com");
+    // Asked for the newsletter but never confirmed: not counted as an opt-in.
+    await signUp("pending@example.com", { newsletter: true, confirm: false });
+    await signUp("pending-too@example.com", { confirm: false });
+
+    expect(await service.getOverview()).toEqual({
+      pending: 2,
+      active: 4,
+      unsubscribed: 1,
+      newsletter: 2,
+      confirmedLast7Days: 2,
+      confirmedLast30Days: 4,
+    });
+
+    // Two seconds later both edge cases have moved out of their windows.
+    clock.advance(2 * SECOND);
+    expect(await service.getOverview()).toMatchObject({
+      confirmedLast7Days: 1,
+      confirmedLast30Days: 3,
+    });
+  });
+
+  it("counts people who joined without confirming as on the list, with no confirmation", async () => {
+    const { service } = createTestService(db, { emails: false });
+    await service.signup(signupInput({ newsletter: true }));
+
+    expect(await service.getOverview()).toEqual({
+      pending: 0,
+      active: 1,
+      unsubscribed: 0,
+      newsletter: 1,
+      confirmedLast7Days: 0,
+      confirmedLast30Days: 0,
+    });
+  });
+
+  it("reads everything with a single statement and changes nothing", async () => {
+    const statements: string[] = [];
+    const recording: Db = {
+      query: (sql, params) => {
+        statements.push(sql);
+        return db.query(sql, params);
+      },
+      transaction: (fn) => db.transaction(fn),
+      close: () => db.close(),
+    };
+    const { service } = createTestService(recording);
+    await service.signup(signupInput());
+    const before = await db.query(`select * from coah_subscribers`);
+    statements.length = 0;
+
+    await service.getOverview();
+
+    expect(statements).toHaveLength(1);
+    expect(statements[0].trimStart().startsWith("select")).toBe(true);
+    expect(await db.query(`select * from coah_subscribers`)).toEqual(before);
   });
 });
 
@@ -298,7 +403,7 @@ describe("CSV", () => {
     verified: true,
     waitlist: true,
     newsletter: false,
-    consent_version: "2026-12-19",
+    consent_version: CONSENT_VERSION,
     source: "home",
     created_at: "2026-12-19T12:00:00.000Z",
     confirmed_at: "2026-12-19T12:05:00.000Z",
@@ -310,7 +415,7 @@ describe("CSV", () => {
   it("writes a header and one CRLF-terminated line per row", () => {
     expect(toCsv([row])).toBe(
       "email,status,verified,waitlist,newsletter,consent_version,source,created_at,confirmed_at,unsubscribed_at,manage_url,unsubscribe_url\r\n" +
-        "ada@example.com,active,true,true,false,2026-12-19,home,2026-12-19T12:00:00.000Z,2026-12-19T12:05:00.000Z,,https://coah.test/preferences?token=abc.def,https://coah.test/unsubscribe?token=abc.def\r\n",
+        `ada@example.com,active,true,true,false,${CONSENT_VERSION},home,2026-12-19T12:00:00.000Z,2026-12-19T12:05:00.000Z,,https://coah.test/preferences?token=abc.def,https://coah.test/unsubscribe?token=abc.def\r\n`,
     );
   });
 

@@ -1,5 +1,12 @@
 import { connection } from "next/server";
-import { guarded, readFields, redirectTo, reusableToken, text } from "@/lib/http";
+import {
+  guarded,
+  readFields,
+  redirectAfterUnsubscribe,
+  redirectTo,
+  reusableToken,
+  text,
+} from "@/lib/http";
 import { ROUTES } from "@/lib/waitlist/contract";
 import { getWaitlistService } from "@/lib/waitlist/service";
 
@@ -16,35 +23,43 @@ export async function GET(request: Request): Promise<Response> {
 }
 
 /**
- * Two callers post here:
+ * Two callers post here, told apart by where the token is:
  *
- * - Mail providers, for the one-click unsubscribe advertised in the
- *   List-Unsubscribe headers (RFC 8058). The token is in the URL, the body is
- *   `List-Unsubscribe=One-Click`, and the answer is a plain status with no
- *   redirect and no cookies, because nobody is looking at it.
- * - Our own unsubscribe page, with the token as a form field. It is answered
- *   with a redirect back to that page.
+ * - In the URL: a mail provider acting on the List-Unsubscribe headers of one
+ *   of our emails (one-click unsubscribe, RFC 8058). The body should be
+ *   `List-Unsubscribe=One-Click`, but the opt-out is honoured whatever the body
+ *   says, or if it is missing: when in doubt, stop emailing. The answer is a
+ *   plain status and never a redirect, because providers do not follow
+ *   redirects and nobody is looking at the page.
+ * - In the body: the form on our own unsubscribe page. It is answered with a
+ *   redirect back to that page.
  */
 export async function POST(request: Request): Promise<Response> {
-  let oneClick = false;
+  const urlToken = new URL(request.url).searchParams.get("token");
+  // Known before the body is read, so a failure while reading it is still
+  // answered the way a mail provider needs.
+  let oneClick = urlToken !== null;
 
   return guarded(
     "api/unsubscribe",
     async () => {
       const fields = await readFields(request);
-      oneClick = fields["List-Unsubscribe"] === "One-Click";
+      // A provider's request that somehow lost its token is still a provider's
+      // request: it gets a plain error, not a redirect to a page.
+      oneClick ||= fields["List-Unsubscribe"] === "One-Click";
 
       const service = await getWaitlistService();
       if (oneClick) {
-        const token = new URL(request.url).searchParams.get("token");
-        const { state } = await service.unsubscribeAll(token, "one_click");
+        const { state } = await service.unsubscribeAll(urlToken, "one_click");
         return state === "unsubscribed"
           ? text("You have been unsubscribed.\n")
           : text("This unsubscribe link is not valid.\n", 400);
       }
 
-      const { state } = await service.unsubscribeAll(fields.token, "link");
-      return redirectTo(ROUTES.unsubscribe, { state });
+      const result = await service.unsubscribeAll(fields.token, "link");
+      return result.state === "unsubscribed"
+        ? redirectAfterUnsubscribe(fields.token, result.recordKept)
+        : redirectTo(ROUTES.unsubscribe, { state: "invalid" });
     },
     (failure) =>
       oneClick

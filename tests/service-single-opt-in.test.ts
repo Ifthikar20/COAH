@@ -62,6 +62,7 @@ describe("sign-up with single opt-in (no email can be sent)", () => {
         waitlist: consent.waitlist,
         newsletter: consent.newsletter,
         terms: consent.terms,
+        footnote: consent.footnote,
       },
       source: "home",
       ipHash: expect.stringMatching(/^[0-9a-f]{32}$/),

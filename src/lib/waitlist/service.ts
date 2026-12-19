@@ -10,7 +10,13 @@ import {
   manageLinkEmail,
   welcomeEmail,
 } from "@/lib/email/templates";
-import type { EmailCategory, EmailContent, EmailSender, OutgoingEmail } from "@/lib/email/types";
+import type {
+  EmailCategory,
+  EmailContent,
+  EmailSender,
+  ManageLinkEmailInput,
+  OutgoingEmail,
+} from "@/lib/email/types";
 import { describeError } from "@/lib/log";
 import { hitRateLimit, refundRateLimit, type RateLimitResult, type RateLimitRule } from "@/lib/ratelimit";
 import { getAppSecret } from "@/lib/secret";
@@ -44,7 +50,13 @@ const DAY_MS = 24 * HOUR_MS;
 const SIGNUP_LIMIT = { perIp: 10, withoutIp: 60, windowSeconds: 3600 };
 /** "Email me my link" requests per hour. */
 const MANAGE_LINK_LIMIT = { perIp: 5, withoutIp: 30, windowSeconds: 3600 };
-/** Wrong passwords for the export, per IP address. */
+/**
+ * The "you're already on the list" email, per address. The sign-up form can be
+ * submitted for any address by anyone, so this caps how often a stranger can
+ * make us write to a subscriber, on top of the general email throttle.
+ */
+const ALREADY_ON_LIST_EMAIL_LIMIT = { limit: 1, windowSeconds: 24 * 3600 };
+/** Wrong passwords for the export and the overview, per IP address. */
 const ADMIN_LOGIN_LIMIT = { limit: 10, windowSeconds: 15 * 60 };
 
 const PURGE_INTERVAL_MS = 6 * HOUR_MS;
@@ -114,11 +126,31 @@ export type ManageInspection =
     }
   | { state: "invalid" };
 
-export type PreferencesResult = { state: "saved" | "unsubscribed" | "invalid" };
-export type UnsubscribeResult = { state: "unsubscribed" | "invalid" };
+/**
+ * `recordKept` says whether a suppression record remains after the opt-out.
+ * It is false when nothing is held any more (a sign-up that was never
+ * confirmed is removed outright), so there is no data left to offer to delete.
+ */
+export type UnsubscribeResult = { state: "unsubscribed"; recordKept: boolean } | { state: "invalid" };
+export type PreferencesResult = { state: "saved" } | UnsubscribeResult;
 export type EraseResult = { state: "erased" | "invalid" };
 export type ManageLinkResult = { kind: "ok" } | { kind: "rate_limited"; retryAfterSeconds: number };
 export type PurgeResult = { ran: boolean; pendingRemoved: number; rateLimitsRemoved: number };
+
+/** Counts for the owner's overview page. Never any addresses. */
+export type WaitlistOverview = {
+  /** Asked to join, not confirmed yet. */
+  pending: number;
+  /** On the list. */
+  active: number;
+  /** Opted out; kept only so they are not emailed again. */
+  unsubscribed: number;
+  /** People on the list who opted in to the newsletter. */
+  newsletter: number;
+  /** People whose first confirmation fell in the last 7 or 30 days, whatever their status is now. */
+  confirmedLast7Days: number;
+  confirmedLast30Days: number;
+};
 
 export type WaitlistService = {
   readonly mode: SignupMode;
@@ -137,7 +169,10 @@ export type WaitlistService = {
     token: unknown,
     preferences: { waitlist: boolean; newsletter: boolean },
   ): Promise<PreferencesResult>;
-  /** Opts the person out of everything. Safe to repeat. */
+  /**
+   * Opts the person out of everything. Safe to repeat, and still a success
+   * when the record behind a genuine link has already been deleted.
+   */
   unsubscribeAll(token: unknown, method: "link" | "one_click"): Promise<UnsubscribeResult>;
   /** Deletes the person's record and their consent history. */
   erase(token: unknown): Promise<EraseResult>;
@@ -145,16 +180,24 @@ export type WaitlistService = {
   requestManageLink(input: { email: string; ip: string | null }): Promise<ManageLinkResult>;
 
   listSubscribers(options: { include: "active" | "all" }): Promise<SubscriberExportRow[]>;
+  getOverview(): Promise<WaitlistOverview>;
   /** Enforces the retention periods. Does the work at most once every six hours, however often it is called. */
   purgeStale(): Promise<PurgeResult>;
 
   /**
-   * Password guard for the export. Count every attempt before checking the
+   * Password guard for the export and the overview. Count every attempt before checking the
    * password, and forgive the ones that turn out to be correct: only wrong
    * passwords use up the allowance, and attempts arriving together cannot slip past it.
    */
   countAdminLoginAttempt(ip: string | null): Promise<RateLimitResult>;
   forgiveAdminLoginAttempt(ip: string | null): Promise<void>;
+};
+
+/** What an email used up, so that it can be given back if the email cannot be sent. */
+type EmailAllowance = {
+  slot: EmailSlot;
+  /** Set when the email also counted against a rate limit of its own. */
+  rateLimitKey?: string;
 };
 
 /** What a sign-up asks the address owner to confirm. */
@@ -214,6 +257,9 @@ function outstandingNonce(row: SubscriberRow, now: Date): string | null {
 export function createWaitlistService(deps: WaitlistServiceDeps): WaitlistService {
   const { db, emailSender } = deps;
   const siteUrl = deps.siteUrl.replace(/\/+$/, "");
+  /** The site as people know it, for "entered at …" in emails: the origin without its scheme. */
+  const siteHost = siteUrl.replace(/^[a-z][a-z0-9+.-]*:\/\//i, "").replace(/\/.*$/, "");
+  const privacyUrl = `${siteUrl}${ROUTES.privacy}`;
   const clock = deps.now ?? (() => new Date());
   const defer = deps.defer ?? ((task: () => Promise<void>) => task());
   const tokens = createTokens(deps.secret);
@@ -233,6 +279,7 @@ export function createWaitlistService(deps: WaitlistServiceDeps): WaitlistServic
       : { key: `${bucket}:unknown`, limit: limits.withoutIp, windowSeconds: limits.windowSeconds };
 
   const adminLoginKey = (ip: string | null): string => `admin:${ip ? hashIp(ip) : "unknown"}`;
+  const alreadyOnListKey = (subscriberId: string): string => `already:${subscriberId}`;
 
   // ---------------------------------------------------------------- emails
 
@@ -247,15 +294,36 @@ export function createWaitlistService(deps: WaitlistServiceDeps): WaitlistServic
       nonce,
       expiresAt: new Date(now.getTime() + retention.confirmationLinkDays * DAY_MS),
     });
+    // The manage link is safe to send before the address is confirmed: it
+    // only ever goes to the mailbox it is about, so whoever uses it owns it.
+    const manageToken = tokens.signManage(row.id);
+    const common = {
+      confirmUrl: link(ROUTES.confirm, token),
+      removeUrl: link(ROUTES.unsubscribe, manageToken),
+      requestedAt: now,
+      siteHost,
+      privacyUrl,
+      newsletter: request.newsletter,
+      expiresInDays: retention.confirmationLinkDays,
+    };
+    const content =
+      request.reason === "update"
+        ? confirmationEmail({
+            ...common,
+            reason: "update",
+            manageUrl: link(ROUTES.preferences, manageToken),
+          })
+        : confirmationEmail({
+            ...common,
+            reason: "signup",
+            // Only a sign-up that was never confirmed is purged. An earlier
+            // opt-out or an unverified membership stays on record.
+            deletedAfterDays: row.status === "pending" ? retention.unconfirmedDays : null,
+          });
     // No List-Unsubscribe header here: the address is not subscribed to
     // anything yet, and ignoring this email is all it takes to stay that way.
     return {
-      ...confirmationEmail({
-        confirmUrl: link(ROUTES.confirm, token),
-        newsletter: request.newsletter,
-        expiresInDays: retention.confirmationLinkDays,
-        reason: request.reason,
-      }),
+      ...content,
       to: row.email,
       category: "confirm",
       idempotencyKey: `confirm/${row.id}/${now.getTime()}`,
@@ -266,7 +334,7 @@ export function createWaitlistService(deps: WaitlistServiceDeps): WaitlistServic
   const subscriberMessage = (
     subscriber: Pick<SubscriberRow, "id" | "email">,
     category: Exclude<EmailCategory, "confirm">,
-    write: (links: { manageUrl: string; unsubscribeUrl: string }) => EmailContent,
+    write: (links: ManageLinkEmailInput) => EmailContent,
     now: Date,
   ): OutgoingEmail => {
     const token = tokens.signManage(subscriber.id);
@@ -274,6 +342,7 @@ export function createWaitlistService(deps: WaitlistServiceDeps): WaitlistServic
       ...write({
         manageUrl: link(ROUTES.preferences, token),
         unsubscribeUrl: link(ROUTES.unsubscribe, token),
+        privacyUrl,
       }),
       to: subscriber.email,
       category,
@@ -285,19 +354,26 @@ export function createWaitlistService(deps: WaitlistServiceDeps): WaitlistServic
     };
   };
 
-  /** Sends, and reports failure instead of throwing. A failed send gives its throttle slot back. */
+  /**
+   * Sends, and reports failure instead of throwing. A failed send gives back
+   * what it used up, so an email that never left does not block the next try.
+   */
   const send = async (
     sender: EmailSender,
     message: OutgoingEmail,
-    slot: EmailSlot | null,
+    allowance: EmailAllowance | null,
   ): Promise<boolean> => {
     try {
       await sender.send(message);
       return true;
     } catch (error) {
       console.error(`[waitlist] the ${message.category} email was not sent: ${describeError(error)}`);
-      if (slot) {
-        await releaseEmailSlot(db, slot).catch((releaseError: unknown) => {
+      if (allowance) {
+        const { slot, rateLimitKey } = allowance;
+        await Promise.all([
+          releaseEmailSlot(db, slot),
+          ...(rateLimitKey ? [refundRateLimit(db, rateLimitKey)] : []),
+        ]).catch((releaseError: unknown) => {
           console.error(`[waitlist] could not release an email slot: ${describeError(releaseError)}`);
         });
       }
@@ -314,7 +390,12 @@ export function createWaitlistService(deps: WaitlistServiceDeps): WaitlistServic
     termsAccepted: true,
     // The exact sentences shown next to the form, so the record stays
     // meaningful after the wording changes.
-    wording: { waitlist: consent.waitlist, newsletter: consent.newsletter, terms: consent.terms },
+    wording: {
+      waitlist: consent.waitlist,
+      newsletter: consent.newsletter,
+      terms: consent.terms,
+      footnote: consent.footnote,
+    },
     source: input.source,
     ipHash: input.ip ? hashIp(input.ip) : null,
     userAgent: cleanText(input.userAgent, USER_AGENT_MAX_LENGTH),
@@ -325,22 +406,30 @@ export function createWaitlistService(deps: WaitlistServiceDeps): WaitlistServic
     tx: Db,
     input: SignupInput,
     now: Date,
-  ): Promise<{ message: OutgoingEmail; slot: EmailSlot } | null> => {
+  ): Promise<{ message: OutgoingEmail; allowance: EmailAllowance } | null> => {
     const row = await lockOrCreateSubscriber(tx, input, now);
     const request = confirmationNeeded(row, input.newsletter);
 
     if (!request) {
       // Already on the list with nothing new to confirm. They still get an
-      // email, so the screen can say the same thing for every address.
+      // email, so the screen can say the same thing for every address, but
+      // only once a day: the note tells them nothing new the second time.
+      const rateLimitKey = alreadyOnListKey(row.id);
+      const daily = await hitRateLimit(tx, { key: rateLimitKey, ...ALREADY_ON_LIST_EMAIL_LIMIT }, now);
+      if (!daily.allowed) return null;
       const slot = await claimEmailSlot(tx, row, now);
-      if (!slot) return null;
+      if (!slot) {
+        // Nothing will be sent after all, so today's note is still available.
+        await refundRateLimit(tx, rateLimitKey);
+        return null;
+      }
       const message = subscriberMessage(
         row,
         "already_subscribed",
         (links) => alreadySubscribedEmail({ ...links, newsletter: row.newsletter }),
         now,
       );
-      return { message, slot };
+      return { message, allowance: { slot, rateLimitKey } };
     }
 
     const nonce = outstandingNonce(row, now) ?? randomBytes(16).toString("base64url");
@@ -373,7 +462,9 @@ export function createWaitlistService(deps: WaitlistServiceDeps): WaitlistServic
     );
 
     const slot = await claimEmailSlot(tx, row, now);
-    return slot ? { message: confirmationMessage(row, nonce, request, now), slot } : null;
+    return slot
+      ? { message: confirmationMessage(row, nonce, request, now), allowance: { slot } }
+      : null;
   };
 
   /** Single opt-in: there is no way to ask the owner, so the address goes on the list as typed. */
@@ -426,7 +517,7 @@ export function createWaitlistService(deps: WaitlistServiceDeps): WaitlistServic
       const outgoing = await db.transaction((tx) => requestConfirmation(tx, input, now));
       // `outgoing` is null when the address has been emailed too much lately.
       // The visitor gets the usual answer either way.
-      if (outgoing && !(await send(emailSender, outgoing.message, outgoing.slot))) {
+      if (outgoing && !(await send(emailSender, outgoing.message, outgoing.allowance))) {
         return { kind: "email_failed" };
       }
     }
@@ -554,9 +645,20 @@ export function createWaitlistService(deps: WaitlistServiceDeps): WaitlistServic
 
     await ensureSchema(db);
     const now = clock();
-    return db.transaction(async (tx) => {
+    return db.transaction(async (tx): Promise<UnsubscribeResult> => {
       const row = await lockSubscriber(tx, verified.subscriberId);
-      if (!row) return { state: "invalid" };
+      // The link is genuine (we signed it), so a missing record means it has
+      // already been deleted. There is nobody left to email: the opt-out
+      // holds, and saying so keeps links in old emails working.
+      if (!row) return { state: "unsubscribed", recordKept: false };
+
+      if (row.status === "pending") {
+        // Never confirmed, so the address may well have been typed by somebody
+        // else. Its owner asked for it to go: keep nothing, not even a
+        // suppression record. The consent events go with the row.
+        await tx.query(`delete from coah_subscribers where id = $1`, [row.id]);
+        return { state: "unsubscribed", recordKept: false };
+      }
 
       // Mail providers and impatient people repeat this request; a repeat
       // must succeed without rewriting history.
@@ -589,7 +691,7 @@ export function createWaitlistService(deps: WaitlistServiceDeps): WaitlistServic
           now,
         );
       }
-      return { state: "unsubscribed" };
+      return { state: "unsubscribed", recordKept: true };
     });
   };
 
@@ -605,7 +707,7 @@ export function createWaitlistService(deps: WaitlistServiceDeps): WaitlistServic
 
     await ensureSchema(db);
     const now = clock();
-    return db.transaction(async (tx) => {
+    return db.transaction(async (tx): Promise<PreferencesResult> => {
       const row = await lockSubscriber(tx, verified.subscriberId);
       if (!row) return { state: "invalid" };
 
@@ -659,10 +761,16 @@ export function createWaitlistService(deps: WaitlistServiceDeps): WaitlistServic
 
     await ensureSchema(db);
     // The consent events go with the row (on delete cascade). Nothing is kept,
-    // not even a suppression record: that is what the person asked for.
-    const deleted = await db.query(`delete from coah_subscribers where id = $1 returning id`, [
-      verified.subscriberId,
-    ]);
+    // not even a suppression record: that is what the person asked for. That
+    // includes the one rate-limit entry that is named after the subscriber.
+    const deleted = await db.transaction(async (tx) => {
+      await tx.query(`delete from coah_rate_limits where key = $1`, [
+        alreadyOnListKey(verified.subscriberId),
+      ]);
+      return tx.query(`delete from coah_subscribers where id = $1 returning id`, [
+        verified.subscriberId,
+      ]);
+    });
     return { state: deleted.length > 0 ? "erased" : "invalid" };
   };
 
@@ -676,9 +784,12 @@ export function createWaitlistService(deps: WaitlistServiceDeps): WaitlistServic
         if (!row) return null;
         const slot = await claimEmailSlot(tx, row, now);
         if (!slot) return null;
-        return { slot, message: subscriberMessage(row, "manage_link", manageLinkEmail, now) };
+        return {
+          message: subscriberMessage(row, "manage_link", manageLinkEmail, now),
+          allowance: { slot },
+        };
       });
-      if (outgoing) await send(sender, outgoing.message, outgoing.slot);
+      if (outgoing) await send(sender, outgoing.message, outgoing.allowance);
     } catch (error) {
       console.error(`[waitlist] the manage-link request failed: ${describeError(error)}`);
     }
@@ -731,6 +842,23 @@ export function createWaitlistService(deps: WaitlistServiceDeps): WaitlistServic
         unsubscribe_url: link(ROUTES.unsubscribe, token),
       };
     });
+  };
+
+  const getOverview = async (): Promise<WaitlistOverview> => {
+    await ensureSchema(db);
+    const now = clock();
+    const [counts] = await db.query<WaitlistOverview>(
+      `select
+         count(*) filter (where status = 'pending')::int as "pending",
+         count(*) filter (where status = 'active')::int as "active",
+         count(*) filter (where status = 'unsubscribed')::int as "unsubscribed",
+         count(*) filter (where status = 'active' and newsletter)::int as "newsletter",
+         count(*) filter (where confirmed_at >= $1)::int as "confirmedLast7Days",
+         count(*) filter (where confirmed_at >= $2)::int as "confirmedLast30Days"
+       from coah_subscribers`,
+      [new Date(now.getTime() - 7 * DAY_MS), new Date(now.getTime() - 30 * DAY_MS)],
+    );
+    return counts;
   };
 
   const purgeStale = async (): Promise<PurgeResult> => {
@@ -807,6 +935,7 @@ export function createWaitlistService(deps: WaitlistServiceDeps): WaitlistServic
     erase,
     requestManageLink,
     listSubscribers,
+    getOverview,
     purgeStale,
     countAdminLoginAttempt,
     forgiveAdminLoginAttempt,

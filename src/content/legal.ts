@@ -76,3 +76,78 @@ export const retention = {
   /** A confirmation link stops working after this many days. */
   confirmationLinkDays: 7,
 } as const;
+
+/** A company that handles personal data for us. One row in the Privacy Policy's provider table. */
+export type ServiceProvider = {
+  id: "hosting" | "database" | "email";
+  /** What the provider does for us. */
+  role: string;
+  /** Legal name of the company. */
+  company: string;
+  /** Country, and region where known, in which it processes the data. */
+  location: string;
+  /** The personal data it handles. */
+  data: string;
+  /** How long the provider keeps its own copies, such as logs and backups. */
+  keeps: string;
+  /** What protects the data when it leaves the EEA, the UK or Switzerland. */
+  transferSafeguard: string;
+};
+
+/**
+ * Everyone who processes personal data for us. The Privacy Policy names them,
+ * so change this list BEFORE switching or adding a provider, and accept each
+ * provider's data processing agreement before launch.
+ */
+export const serviceProviders: readonly ServiceProvider[] = [
+  {
+    id: "hosting",
+    role: "Hosts and serves the website",
+    company: todo("legal name of the hosting provider"),
+    location: todo("country and region where the site is hosted"),
+    data: "What your browser sends with every request: IP address, time, the page requested and browser details. Sign-up requests pass through it on their way to the database.",
+    keeps: todo("how long the hosting provider keeps request logs"),
+    transferSafeguard: todo(
+      "transfer safeguard for the hosting provider, for example: EU-US Data Privacy Framework, or Standard Contractual Clauses",
+    ),
+  },
+  {
+    id: "database",
+    role: "Stores the waitlist and the consent records",
+    company: todo("legal name of the database provider"),
+    location: todo("country and region where the database is stored"),
+    data: "Everything we store about you: your email address, your choices and the consent record.",
+    keeps: todo("how long the database provider keeps backups"),
+    transferSafeguard: todo(
+      "transfer safeguard for the database provider, for example: EU-US Data Privacy Framework, or Standard Contractual Clauses",
+    ),
+  },
+  {
+    id: "email",
+    role: "Sends our emails",
+    company: "Resend, Inc.",
+    location: "United States",
+    data: "Your email address and the content of each email we send you.",
+    keeps: todo("how long Resend keeps delivery logs on the plan in use"),
+    // Check Resend's listing on dataprivacyframework.gov and its data processing addendum before launch.
+    transferSafeguard:
+      "EU-US Data Privacy Framework with the UK Extension, backed by Standard Contractual Clauses",
+  },
+];
+
+/**
+ * An operator outside the EU or the UK that offers its service to people there
+ * may have to appoint a local representative (GDPR and UK GDPR, Article 27).
+ * Whether to appoint one is the owner's decision, ideally taken with a lawyer;
+ * "Not appointed" is a valid entry once that decision is made.
+ */
+export const representatives = {
+  eu: todo('name, address and email of the EU representative, or "Not appointed"'),
+  uk: todo('name, address and email of the UK representative, or "Not appointed"'),
+} as const;
+
+/** Owner decisions the Terms of Use depend on. */
+export const termsSettings = {
+  /** The most we can owe one person under the Terms. A small fixed sum is usual for a free service. */
+  liabilityCap: todo("limit of liability, for example: 100 US dollars"),
+} as const;

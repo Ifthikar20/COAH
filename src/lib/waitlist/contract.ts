@@ -11,7 +11,10 @@ export const FIELD = {
   email: "email",
   /** Optional newsletter opt-in. Checkbox: "on" / absent in form posts, boolean in JSON. */
   newsletter: "newsletter",
-  /** Required: 16+ and agreement to the Terms. Checkbox: "on" / absent in form posts, boolean in JSON. */
+  /**
+   * Required: old enough to join (operator.minimumAge in src/content/legal.ts) and agreement
+   * to the Terms. Checkbox: "on" / absent in form posts, boolean in JSON.
+   */
   terms: "terms",
   /** The version of the consent wording the visitor actually saw. */
   consentVersion: "consentVersion",

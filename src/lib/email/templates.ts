@@ -6,12 +6,17 @@
  * button, footer) and rendered from that to both HTML and plain text, so the
  * two parts cannot drift apart. All HTML escaping happens in the HTML renderer.
  *
- * The emails are typography only, like the site: no images, no remote fonts or
- * stylesheets, no tracking.
+ * The emails are typography only: no images, no remote fonts or stylesheets,
+ * no tracking.
+ *
+ * Every email ends with the same footer: who is sending it (with the postal
+ * address and contact email once the owner has filled them in), the Privacy
+ * Policy, why the recipient got it and, for subscribers, how to stop.
  */
 
 import { isTodo, operator } from "@/content/legal";
 import { site, socials } from "@/content/site";
+import { escapeHtml } from "@/lib/html";
 import type {
   ConfirmationEmailInput,
   EmailContent,
@@ -23,6 +28,8 @@ type Link = { label: string; url: string };
 
 type Block =
   | { kind: "text"; text: string }
+  /** A short bulleted list. */
+  | { kind: "list"; items: string[] }
   /** The email's one primary action: a button, with the URL repeated as text. */
   | { kind: "action"; link: Link }
   /** Secondary links, one per line. */
@@ -34,14 +41,17 @@ type Letter = {
   preheader: string;
   heading: string;
   blocks: Block[];
-  /** One line saying why the recipient got this email. */
+  /** Why the recipient got this email. */
   reason: string;
-  /** Preference and unsubscribe links. Empty for recipients who are not subscribed. */
+  privacyUrl: string;
+  /** Unsubscribe and preference links. Empty for recipients who are not subscribed. */
   footerLinks: Link[];
 };
 
 const text = (value: string): Block => ({ kind: "text", text: value });
+const list = (items: string[]): Block => ({ kind: "list", items });
 const action = (label: string, url: string): Block => ({ kind: "action", link: { label, url } });
+const links = (...items: Link[]): Block => ({ kind: "links", links: items });
 
 /* ------------------------------------------------------------------ sender */
 
@@ -54,21 +64,52 @@ const filledIn = (value: string): string | null => {
 const brand = site.name;
 const wordmark = `[${site.shortName}]`;
 
-/** Who is sending the email, then the postal address once the owner has provided one. */
-const senderLines = [
-  `Sent by ${filledIn(operator.legalName) ?? operator.brandName}`,
+/**
+ * Who is sending the email: the brand, then the legal name, the postal address
+ * and the contact email, each once the owner has provided it.
+ */
+const legalName = filledIn(operator.legalName);
+const contactEmail = filledIn(operator.contactEmail);
+const identityLines = [
+  operator.brandName,
+  // A sole operator may trade under the brand name itself; it is not printed twice.
+  ...(legalName && legalName !== operator.brandName ? [legalName] : []),
   ...(filledIn(operator.postalAddress) ?? "").split(/\s*\n\s*/).filter(Boolean),
+  ...(contactEmail ? [contactEmail] : []),
 ];
 
-/* -------------------------------------------------------------------- HTML */
+const privacyLink = (url: string): Link => ({ label: "Privacy Policy", url });
 
-const escapeHtml = (value: string): string =>
-  value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
+const MONTHS = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+] as const;
+
+/**
+ * "19 December 2026, 09:05 UTC". Built by hand from the UTC parts, so the
+ * result does not depend on the locale or time zone of the server.
+ */
+function formatUtc(date: Date): string {
+  const twoDigits = (value: number): string => String(value).padStart(2, "0");
+  return (
+    `${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]} ${date.getUTCFullYear()}, ` +
+    `${twoDigits(date.getUTCHours())}:${twoDigits(date.getUTCMinutes())} UTC`
+  );
+}
+
+const daysText = (count: number): string => `${count} ${count === 1 ? "day" : "days"}`;
+
+/* -------------------------------------------------------------------- HTML */
 
 /*
  * The light palette is written inline on every element so it survives clients
@@ -146,10 +187,29 @@ function buttonHtml({ label, url }: Link): string {
   );
 }
 
+const underlinedLink = ({ label, url }: Link, tone: "ink" | "muted"): string =>
+  `<a href="${escapeHtml(url)}" class="${tone}" style="color:${tone === "ink" ? INK : MUTED};` +
+  `text-decoration:underline;">${escapeHtml(label)}</a>`;
+
+/**
+ * A list as a two-column table (bullet, text): mail clients disagree about the
+ * indentation of <ul>, and this keeps wrapped lines aligned everywhere.
+ */
+function listHtml(items: string[]): string {
+  const cell = (padding: string, content: string): string =>
+    `<td class="ink" align="left" valign="top" style="padding:${padding};${BODY_TYPE}color:${INK};">${content}</td>`;
+  const rows = items.map(
+    (item) => `<tr>${cell("0 10px 0 0", "&bull;")}${cell("0", escapeHtml(item))}</tr>`,
+  );
+  return `<table role="presentation" border="0" cellpadding="0" cellspacing="0">\n${rows.join("\n")}\n</table>`;
+}
+
 function blockHtml(block: Block): string {
   switch (block.kind) {
     case "text":
       return row("0 0 16px", paragraph(escapeHtml(block.text)));
+    case "list":
+      return row("0 0 16px", listHtml(block.items));
     case "action":
       // The URL is repeated as plain text, not as a second link, so it still
       // works where styles are stripped and always shows where the button goes.
@@ -165,34 +225,28 @@ function blockHtml(block: Block): string {
     case "links":
       return row(
         "0 0 16px",
-        block.links
-          .map(({ label, url }) =>
-            paragraph(
-              `<a href="${escapeHtml(url)}" class="ink" style="color:${INK};` +
-                `text-decoration:underline;">${escapeHtml(label)}</a>`,
-            ),
-          )
-          .join(""),
+        block.links.map((link) => paragraph(underlinedLink(link, "ink"))).join(""),
       );
   }
 }
 
 function footerHtml(letter: Letter): string {
-  const links = letter.footerLinks
-    .map(
-      ({ label, url }) =>
-        `<a href="${escapeHtml(url)}" class="muted" style="color:${MUTED};` +
-        `text-decoration:underline;">${escapeHtml(label)}</a>`,
-    )
+  const subscriberLinks = letter.footerLinks
+    .map((link) => underlinedLink(link, "muted"))
     .join("\n&nbsp;&middot;&nbsp;\n");
   return [
     // A spacer row, because a margin above a bordered cell is not reliable across
     // clients. Outlook sizes the row by its text, hence the matching font size.
     `<tr><td height="16" style="height:16px;font-size:16px;line-height:16px;">&nbsp;</td></tr>`,
     `<tr><td class="rule" align="left" style="padding:24px 0 0;border-top:1px solid ${RULE};">`,
-    smallParagraph(senderLines.map(escapeHtml).join("<br>")),
+    smallParagraph(
+      [
+        ...identityLines.map(escapeHtml),
+        underlinedLink(privacyLink(letter.privacyUrl), "muted"),
+      ].join("<br>"),
+    ),
     smallParagraph(escapeHtml(letter.reason), "12px 0 0"),
-    ...(links ? [smallParagraph(links, "12px 0 0")] : []),
+    ...(subscriberLinks ? [smallParagraph(subscriberLinks, "12px 0 0")] : []),
     `</td></tr>`,
   ].join("\n");
 }
@@ -241,14 +295,19 @@ ${rows.join("\n")}
 
 /* -------------------------------------------------------------- plain text */
 
-/** Hard-wraps a paragraph: plain-text mail is often shown without reflowing. */
-function wrap(paragraphText: string, width = 68): string {
+const TEXT_WIDTH = 68;
+
+/**
+ * Hard-wraps a paragraph: plain-text mail is often shown without reflowing.
+ * Lines after the first start with `hangingIndent` (used for list items).
+ */
+function wrap(paragraphText: string, hangingIndent = ""): string {
   const lines: string[] = [];
   let line = "";
   for (const word of paragraphText.split(" ")) {
-    if (line && line.length + 1 + word.length > width) {
+    if (line && line.length + 1 + word.length > TEXT_WIDTH) {
       lines.push(line);
-      line = word;
+      line = `${hangingIndent}${word}`;
     } else {
       line = line ? `${line} ${word}` : word;
     }
@@ -264,6 +323,8 @@ function blockText(block: Block): string {
   switch (block.kind) {
     case "text":
       return wrap(block.text);
+    case "list":
+      return block.items.map((item) => wrap(`- ${item}`, "  ")).join("\n");
     case "action":
       return linkText(block.link);
     case "links":
@@ -276,7 +337,8 @@ function renderText(letter: Letter): string {
     wordmark,
     letter.heading,
     ...letter.blocks.map(blockText),
-    ["--", ...senderLines].join("\n"),
+    ["--", ...identityLines].join("\n"),
+    linkText(privacyLink(letter.privacyUrl)),
     wrap(letter.reason),
     ...letter.footerLinks.map(linkText),
   ];
@@ -291,9 +353,10 @@ const render = (letter: Letter): EmailContent => ({
 
 /* -------------------------------------------------------------- the emails */
 
+/** Unsubscribe first: it is the link a recipient must always be able to find. */
 const subscriberLinks = (input: ManageLinkEmailInput): Link[] => [
-  { label: "Email preferences", url: input.manageUrl },
   { label: "Unsubscribe", url: input.unsubscribeUrl },
+  { label: "Email preferences", url: input.manageUrl },
 ];
 
 /**
@@ -301,58 +364,80 @@ const subscriberLinks = (input: ManageLinkEmailInput): Link[] => [
  * receive. The recipient may not be the person who typed the address and has
  * not agreed to anything yet, so this email carries nothing promotional: in
  * some countries a confirmation email with advertising counts as unsolicited
- * marketing. It has no unsubscribe link either: ignoring it is enough, because
- * nothing is sent or changed unless they confirm.
+ * marketing. It says where and when the address was entered, repeats exactly
+ * what confirming agrees to, and gives someone who never asked for it a way to
+ * take the address off our records straight away.
  */
 export function confirmationEmail(input: ConfirmationEmailInput): EmailContent {
-  const days = `${input.expiresInDays} ${input.expiresInDays === 1 ? "day" : "days"}`;
-  const confirmingMeans = text(
-    "Confirming means we'll email you about your place on the waitlist and when the community opens" +
-      (input.newsletter ? `, and send you the ${brand} newsletter.` : "."),
-  );
+  const expiry = daysText(input.expiresInDays);
+  const entered = `at ${input.siteHost} on ${formatUtc(input.requestedAt)}`;
+  const agreement: Block[] = [
+    text("By confirming, you agree that we may email you:"),
+    list([
+      `about the waitlist: your place, and your invitation when ${brand} opens`,
+      ...(input.newsletter ? [`the ${brand} newsletter, once it starts`] : []),
+    ]),
+    text(
+      "You can unsubscribe or have your data deleted at any time; every email we send has a link for that.",
+    ),
+  ];
+  const notYou = "If this wasn't you, you don't need to do anything.";
 
   if (input.reason === "update") {
     return render({
       subject: `Confirm the change to your ${brand} emails`,
       preheader:
-        "Please confirm the change to what you receive. If you didn't ask for it, you can ignore this email.",
+        "Please confirm the change to what you receive. If this wasn't you, you don't need to do anything.",
       heading: "Confirm the change",
       blocks: [
         text(
-          `This email address is already on the ${brand} waitlist, and someone asked to change what it receives. If that was you, please confirm the change.`,
+          `This email address already receives emails from ${brand}. It was entered ${entered} to change what it receives.`,
         ),
-        confirmingMeans,
+        text("If that was you, please confirm the change:"),
         action("Confirm the change", input.confirmUrl),
-        text(
-          `The link works for ${days}. If you didn't ask for this, you can ignore this email. Nothing will change.`,
-        ),
+        ...agreement,
+        text(`${notYou} The link expires in ${expiry} and nothing will change.`),
       ],
-      reason: `You received this email because a change to what this address receives was requested on the ${brand} website.`,
-      footerLinks: [],
+      reason: `You received this email because a change to what this address receives was requested at ${input.siteHost}.`,
+      privacyUrl: input.privacyUrl,
+      footerLinks: subscriberLinks({ ...input, unsubscribeUrl: input.removeUrl }),
     });
   }
+
+  // Only a sign-up we hold nothing else about is deleted when it is ignored.
+  // Promising that to someone whose earlier opt-out we keep would be untrue.
+  const ifIgnored =
+    input.deletedAfterDays === null
+      ? `${notYou} The link expires in ${expiry} and nothing will change. To stop emails to this address or have its data deleted:`
+      : `${notYou} The link expires in ${expiry}, and an address that is never confirmed is deleted after ${daysText(input.deletedAfterDays)}. To remove it right now:`;
 
   return render({
     subject: `Confirm your email for ${brand}`,
     preheader:
-      "Please confirm that this address is yours. If you didn't ask to join, you can ignore this email.",
+      "Please confirm that this address is yours. If this wasn't you, you don't need to do anything.",
     heading: "Confirm your email",
     blocks: [
       text(
-        `Someone asked to join the ${brand} waitlist with this email address. If that was you, please confirm that the address is yours.`,
+        `This email address was entered ${entered} to join the ${brand} waitlist` +
+          (input.newsletter ? ` and to receive the ${brand} newsletter.` : "."),
       ),
-      confirmingMeans,
+      text("If that was you, please confirm:"),
       action("Confirm my email", input.confirmUrl),
-      text(
-        `The link works for ${days}. If you didn't ask for this, you can ignore this email. Nothing will be sent to you.`,
-      ),
+      ...agreement,
+      text(ifIgnored),
+      links({ label: "Remove this address", url: input.removeUrl }),
     ],
-    reason: `You received this email because this address was entered in the ${brand} waitlist form.`,
+    reason: `You received this email because this address was entered in the waitlist form at ${input.siteHost}. You are not subscribed to anything unless you confirm.`,
+    privacyUrl: input.privacyUrl,
     footerLinks: [],
   });
 }
 
-/** Sent right after a successful confirmation. */
+/**
+ * The receipt sent right after a successful confirmation: a record of what
+ * the person signed up for and the link to change it, which a waitlist-only
+ * member would otherwise not get until the community opens.
+ */
 export function welcomeEmail(input: SubscriberEmailInput): EmailContent {
   // Channels without a URL are not live yet and are left out.
   const channels = socials.flatMap(({ label, handle, url }) =>
@@ -360,29 +445,28 @@ export function welcomeEmail(input: SubscriberEmailInput): EmailContent {
   );
   const whereToFindUs: Block[] =
     channels.length > 0
-      ? [text("In the meantime, you can find us here:"), { kind: "links", links: channels }]
+      ? [text("In the meantime, you can find us here:"), links(...channels)]
       : [];
 
   return render({
     subject: `You're on the ${brand} waitlist`,
-    preheader: "Your email is confirmed. Here's what happens next.",
-    heading: "You're on the list.",
+    preheader: "Your email is confirmed. Here's a record of what you signed up for.",
+    heading: "You're on the waitlist.",
     blocks: [
-      text(
-        `Thanks for confirming your email. You now have a place on the ${brand} waitlist, and we're glad you're here.`,
-      ),
-      text(
-        "We'll email you when the community opens." +
-          (input.newsletter
-            ? " You're also signed up for the newsletter. It hasn't started yet, and it will come to this address once it does."
-            : ""),
-      ),
+      text("Thanks, your email is confirmed."),
+      text("What you signed up for:"),
+      list([
+        `Waitlist: yes. We'll email your invitation when ${brand} opens.`,
+        input.newsletter
+          ? "Newsletter: yes. The first issue arrives when it starts."
+          : "Newsletter: no.",
+      ]),
+      text("Change your choices or delete your data any time:"),
+      links({ label: "Open email preferences", url: input.manageUrl }),
       ...whereToFindUs,
-      text(
-        "You can change what you receive or unsubscribe at any time, using the links at the end of this email.",
-      ),
     ],
     reason: `You received this email because you confirmed this address for the ${brand} waitlist.`,
+    privacyUrl: input.privacyUrl,
     footerLinks: subscriberLinks(input),
   });
 }
@@ -412,6 +496,7 @@ export function alreadySubscribedEmail(input: SubscriberEmailInput): EmailConten
       ),
     ],
     reason: `You received this email because this address was entered in the ${brand} waitlist form.`,
+    privacyUrl: input.privacyUrl,
     footerLinks: subscriberLinks(input),
   });
 }
@@ -424,12 +509,13 @@ export function manageLinkEmail(input: ManageLinkEmailInput): EmailContent {
     heading: "Manage your email preferences",
     blocks: [
       text(
-        "Here's the link you asked for. It opens your email preferences, where you can check or change what you receive.",
+        "Here's the link you asked for. It opens your email preferences, where you can check or change what you receive, or delete your data.",
       ),
       action("Open email preferences", input.manageUrl),
       text("If you didn't ask for this link, you can ignore this email. Nothing has changed."),
     ],
     reason: `You received this email because a link to manage email preferences was requested for this address on the ${brand} website.`,
+    privacyUrl: input.privacyUrl,
     footerLinks: subscriberLinks(input),
   });
 }

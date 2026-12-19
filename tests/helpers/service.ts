@@ -12,6 +12,9 @@ import {
 import type { SubscriberRow } from "@/lib/waitlist/store";
 
 export const SITE_URL = "https://coah.test";
+/** What the service derives from SITE_URL for the emails. */
+export const SITE_HOST = "coah.test";
+export const PRIVACY_URL = `${SITE_URL}/privacy`;
 export const SECRET = "test-secret-0123456789abcdef0123456789abcdef";
 
 export const SECOND = 1000;

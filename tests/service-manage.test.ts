@@ -6,6 +6,7 @@ import {
   DAY,
   HOUR,
   MINUTE,
+  PRIVACY_URL,
   SITE_URL,
   countRows,
   createTestService,
@@ -64,7 +65,10 @@ describe("manage links", () => {
     fixture.clock.advance(5 * 365 * DAY);
 
     expect(await fixture.service.inspectManageToken(token)).toMatchObject({ state: "valid" });
-    expect(await fixture.service.unsubscribeAll(token, "link")).toEqual({ state: "unsubscribed" });
+    expect(await fixture.service.unsubscribeAll(token, "link")).toEqual({
+      state: "unsubscribed",
+      recordKept: true,
+    });
   });
 
   it("are rejected when they are not ours, or are a different kind of link", async () => {
@@ -87,17 +91,38 @@ describe("manage links", () => {
     expect(await getByEmail(db, EMAIL)).toMatchObject({ status: "pending" });
   });
 
-  it("stop working once the subscriber is erased", async () => {
+  it("show and change nothing once the subscriber is erased", async () => {
     const fixture = createTestService(db);
     const token = await subscribe(fixture);
     await fixture.service.erase(token);
 
     expect(await fixture.service.inspectManageToken(token)).toEqual({ state: "invalid" });
-    expect(await fixture.service.unsubscribeAll(token, "one_click")).toEqual({ state: "invalid" });
     expect(await fixture.service.updatePreferences(token, { waitlist: true, newsletter: true })).toEqual(
       { state: "invalid" },
     );
     expect(await fixture.service.erase(token)).toEqual({ state: "invalid" });
+    expect(await countRows(db, "coah_subscribers")).toBe(0);
+  });
+
+  it("still answer an unsubscribe with success after the record is gone", async () => {
+    const fixture = createTestService(db);
+    const token = await subscribe(fixture);
+    await fixture.service.erase(token);
+
+    // The unsubscribe link in an old email must keep working: the person is
+    // not emailed any more, which is all the link ever promised.
+    for (const method of ["one_click", "link"] as const) {
+      expect(await fixture.service.unsubscribeAll(token, method)).toEqual({
+        state: "unsubscribed",
+        recordKept: false,
+      });
+    }
+    expect(await fixture.service.updatePreferences(token, { waitlist: false, newsletter: false })).toEqual(
+      { state: "unsubscribed", recordKept: false },
+    );
+    // Nothing was created by answering.
+    expect(await countRows(db, "coah_subscribers")).toBe(0);
+    expect(await countRows(db, "coah_consent_events")).toBe(0);
   });
 });
 
@@ -153,7 +178,7 @@ describe("preferences", () => {
       newsletter: false,
     });
 
-    expect(result).toEqual({ state: "unsubscribed" });
+    expect(result).toEqual({ state: "unsubscribed", recordKept: true });
     const row = await getByEmail(db, EMAIL);
     expect(row).toMatchObject({ status: "unsubscribed", waitlist: false, newsletter: false });
     expect(row.unsubscribed_at).toEqual(fixture.clock.now());
@@ -229,7 +254,7 @@ describe("unsubscribe", () => {
 
     const result = await fixture.service.unsubscribeAll(token, "one_click");
 
-    expect(result).toEqual({ state: "unsubscribed" });
+    expect(result).toEqual({ state: "unsubscribed", recordKept: true });
     const row = await getByEmail(db, EMAIL);
     expect(row).toMatchObject({
       status: "unsubscribed",
@@ -262,9 +287,13 @@ describe("unsubscribe", () => {
     const eventsAfterFirst = await eventsFor(db, EMAIL);
 
     fixture.clock.advance(DAY);
-    expect(await fixture.service.unsubscribeAll(token, "link")).toEqual({ state: "unsubscribed" });
+    expect(await fixture.service.unsubscribeAll(token, "link")).toEqual({
+      state: "unsubscribed",
+      recordKept: true,
+    });
     expect(await fixture.service.unsubscribeAll(token, "one_click")).toEqual({
       state: "unsubscribed",
+      recordKept: true,
     });
 
     const row = await getByEmail(db, EMAIL);
@@ -284,12 +313,67 @@ describe("unsubscribe", () => {
     await service.signup(signupInput({ newsletter: true }));
     const confirmLink = tokenFrom(sender.sent[0], "confirm");
     clock.advance(HOUR);
-    expect(await service.unsubscribeAll(token, "link")).toEqual({ state: "unsubscribed" });
+    expect(await service.unsubscribeAll(token, "link")).toEqual({
+      state: "unsubscribed",
+      recordKept: true,
+    });
 
     const row = await getByEmail(db, EMAIL);
     expect(row).toMatchObject({ status: "unsubscribed", pending_newsletter: null, confirm_nonce: null });
     expect(row.unsubscribed_at).toEqual(optedOutAt);
     expect(await service.confirm(confirmLink)).toEqual({ state: "invalid" });
+  });
+
+  it("deletes a sign-up that was never confirmed instead of keeping a suppression record", async () => {
+    const fixture = createTestService(db);
+    const { service, sender } = fixture;
+    // Somebody typed this address; its owner uses "remove this address" in the confirmation email.
+    await service.signup(signupInput({ newsletter: true }));
+    await service.signup(signupInput({ email: "other@example.com", ip: "203.0.113.8" }));
+    const removeToken = tokenFrom(sender.sent[0], "unsubscribe");
+    expect(await service.inspectManageToken(removeToken)).toMatchObject({
+      state: "valid",
+      status: "pending",
+    });
+
+    for (const method of ["link", "one_click"] as const) {
+      expect(await service.unsubscribeAll(removeToken, method)).toEqual({
+        state: "unsubscribed",
+        recordKept: false,
+      });
+    }
+
+    expect(await findByEmail(db, EMAIL)).toBeUndefined();
+    // Their consent events went with the row; the other person's sign-up is untouched.
+    expect(await countRows(db, "coah_subscribers")).toBe(1);
+    expect(await countRows(db, "coah_consent_events")).toBe(1);
+    expect(await findByEmail(db, "other@example.com")).toMatchObject({ status: "pending" });
+    // The confirmation link from the same email no longer does anything.
+    expect(await service.confirm(tokenFrom(sender.sent[0], "confirm"))).toEqual({ state: "invalid" });
+    expect(await service.listSubscribers({ include: "all" })).toHaveLength(1);
+  });
+
+  it("deletes an unconfirmed sign-up when everything is switched off in the preferences", async () => {
+    const fixture = createTestService(db);
+    await fixture.service.signup(signupInput());
+    const token = tokenFrom(fixture.sender.sent[0], "unsubscribe");
+
+    expect(
+      await fixture.service.updatePreferences(token, { waitlist: false, newsletter: false }),
+    ).toEqual({ state: "unsubscribed", recordKept: false });
+    expect(await findByEmail(db, EMAIL)).toBeUndefined();
+  });
+
+  it("keeps the suppression record of someone who was on the list without confirming (single opt-in)", async () => {
+    const fixture = createTestService(db, { emails: false });
+    await fixture.service.signup(signupInput());
+    const { id } = await getByEmail(db, EMAIL);
+
+    expect(await fixture.service.unsubscribeAll(tokens.signManage(id), "link")).toEqual({
+      state: "unsubscribed",
+      recordKept: true,
+    });
+    expect(await getByEmail(db, EMAIL)).toMatchObject({ status: "unsubscribed" });
   });
 
   it("excludes the person from the default export", async () => {
@@ -318,6 +402,31 @@ describe("erasure", () => {
     expect(await countRows(db, "coah_consent_events")).toBe(1);
     expect(await countRows(db, "coah_subscribers")).toBe(1);
     expect(await findByEmail(db, "keep@example.com")).toBeDefined();
+  });
+
+  it("leaves nothing behind that names the subscriber, in any table", async () => {
+    const fixture = createTestService(db);
+    const { service, clock } = fixture;
+    const token = await subscribe(fixture);
+    const { id } = await getByEmail(db, EMAIL);
+    // Entering the address again counts an "already on the list" email against the subscriber.
+    await service.signup(signupInput());
+    clock.advance(HOUR);
+    const allRows = async (): Promise<string> =>
+      JSON.stringify(
+        await Promise.all(
+          ["coah_subscribers", "coah_consent_events", "coah_rate_limits", "coah_meta"].map((table) =>
+            db.query(`select * from ${table}`),
+          ),
+        ),
+      );
+    expect(await allRows()).toContain(id);
+
+    expect(await service.erase(token)).toEqual({ state: "erased" });
+
+    const left = await allRows();
+    expect(left).not.toContain(id);
+    expect(left).not.toContain(EMAIL);
   });
 
   it("removes the suppression record too, so the address can start afresh", async () => {
@@ -359,6 +468,7 @@ describe("requesting a manage link", () => {
     const expected = manageLinkEmail({
       manageUrl: `${SITE_URL}/preferences?token=${encodeURIComponent(token)}`,
       unsubscribeUrl: `${SITE_URL}/unsubscribe?token=${encodeURIComponent(token)}`,
+      privacyUrl: PRIVACY_URL,
     });
     expect(message.text).toBe(expected.text);
   });

@@ -36,28 +36,59 @@ export class EmailSendError extends Error {
   }
 }
 
-/** Inputs for the templates in ./templates.ts. All URLs are absolute. */
-export type ConfirmationEmailInput = {
+/**
+ * Inputs for the templates in ./templates.ts. All URLs are absolute.
+ * Every email links to the Privacy Policy, so every input carries its URL.
+ */
+type ConfirmationEmailCommon = {
   /** Opens the confirmation page (the visitor confirms there with a button). */
   confirmUrl: string;
-  /** True when the visitor ticked the newsletter box. */
+  /**
+   * Opens the unsubscribe page for this address. For a sign-up that was never
+   * confirmed that page removes the address; for a subscriber it opts them out.
+   */
+  removeUrl: string;
+  /** When the address was entered in the form. Printed in UTC. */
+  requestedAt: Date;
+  /** Host name of the site where the address was entered, e.g. coreofahuman.com. */
+  siteHost: string;
+  privacyUrl: string;
+  /** True when confirming switches the newsletter on. */
   newsletter: boolean;
   /** Days until the link stops working. */
   expiresInDays: number;
-  /** "signup": first confirmation. "update": an existing subscriber asked to change what they receive. */
-  reason: "signup" | "update";
 };
 
-export type SubscriberEmailInput = {
+export type ConfirmationEmailInput = ConfirmationEmailCommon &
+  (
+    | {
+        /** A request to join. */
+        reason: "signup";
+        /**
+         * Days after which a sign-up that is never confirmed is deleted. `null`
+         * when we already hold a record for the address (someone who
+         * unsubscribed, or who joined before addresses were confirmed):
+         * ignoring the email then leaves that record as it is.
+         */
+        deletedAfterDays: number | null;
+      }
+    | {
+        /** A confirmed subscriber asked to change what they receive. */
+        reason: "update";
+        /** Opens the preferences page for this subscriber. */
+        manageUrl: string;
+      }
+  );
+
+export type ManageLinkEmailInput = {
   /** Opens the preferences page for this subscriber. */
   manageUrl: string;
   /** Opens the unsubscribe page for this subscriber. */
   unsubscribeUrl: string;
-  /** Whether the newsletter is switched on for this subscriber. */
-  newsletter: boolean;
+  privacyUrl: string;
 };
 
-export type ManageLinkEmailInput = {
-  manageUrl: string;
-  unsubscribeUrl: string;
+export type SubscriberEmailInput = ManageLinkEmailInput & {
+  /** Whether the newsletter is switched on for this subscriber. */
+  newsletter: boolean;
 };

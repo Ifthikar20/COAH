@@ -1,0 +1,89 @@
+/*
+ * Additions to the shared .prose styles (src/app/globals.css) that only the
+ * legal documents need. Everything is built from the design tokens, so a
+ * re-skin of the tokens carries over.
+ */
+
+/* A heading reached through an in-page link should not sit flush against the top of the window. */
+.section > h2,
+.contents > h2 {
+  scroll-margin-top: var(--space-5);
+}
+
+.contents ol {
+  font-size: var(--text-body-sm);
+  line-height: var(--leading-body);
+}
+
+@media (min-width: 40rem) {
+  .contents ol {
+    columns: 2;
+    column-gap: var(--space-6);
+  }
+
+  .contents li {
+    break-inside: avoid;
+  }
+}
+
+/* The first column names the row, so it must not be squeezed to a word per line. */
+.table th[scope="row"] {
+  min-width: 8.5rem;
+}
+
+/*
+ * Four columns do not fit a phone: each would be a few words wide. Below 40rem
+ * every row becomes a block instead, with the row header as its title and each
+ * cell under the name of its column (taken from data-label). The ARIA roles
+ * set in DataTable keep it a table for screen readers once `display` changes.
+ */
+@media (max-width: 40rem) {
+  .table,
+  .table caption,
+  .table tbody,
+  .table tr,
+  .table th[scope="row"],
+  .table td {
+    display: block;
+  }
+
+  /* The column names are repeated in every row, so the header row is for screen readers only. */
+  .table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .table tr {
+    padding-block: var(--space-4);
+    border-bottom: var(--line) solid var(--color-line);
+  }
+
+  .table tbody tr:first-child {
+    border-top: var(--line) solid var(--color-ink);
+  }
+
+  .table th[scope="row"],
+  .table td {
+    min-width: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .table td {
+    margin-top: var(--space-3);
+  }
+
+  .table td::before {
+    content: attr(data-label);
+    display: block;
+    font-size: var(--text-xs);
+    font-weight: var(--weight-medium);
+    letter-spacing: var(--tracking-label);
+    color: var(--color-muted);
+  }
+}

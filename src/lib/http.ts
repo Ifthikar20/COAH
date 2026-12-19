@@ -3,7 +3,7 @@ import { isIP } from "node:net";
 import { isNotConfiguredError } from "@/lib/errors";
 import { logUnexpected } from "@/lib/log";
 import { MAX_TOKEN_LENGTH } from "@/lib/tokens";
-import type { ROUTES } from "@/lib/waitlist/contract";
+import { ROUTES } from "@/lib/waitlist/contract";
 
 /**
  * Shared plumbing for the route handlers in src/app/api: reading request
@@ -168,6 +168,19 @@ export function redirectTo(page: Page, query: Record<string, string> = {}): Resp
     status: 303,
     headers: { Location: search ? `${page}?${search}` : page, ...NO_STORE },
   });
+}
+
+/**
+ * Where our own forms send the browser after an opt-out. The link goes along
+ * while we still hold a record, so the page can offer "Delete my data as
+ * well"; once nothing is held there is nothing left to offer.
+ */
+export function redirectAfterUnsubscribe(token: unknown, recordKept: boolean): Response {
+  const reusable = recordKept ? reusableToken(token) : null;
+  return redirectTo(
+    ROUTES.unsubscribe,
+    reusable ? { state: "unsubscribed", token: reusable } : { state: "unsubscribed" },
+  );
 }
 
 export type HandlerFailure = "unavailable" | "server_error";

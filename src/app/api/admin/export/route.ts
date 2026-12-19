@@ -1,11 +1,7 @@
 import { connection } from "next/server";
-import { ADMIN_AUTH_CHALLENGE, basicAuthPassword, passwordMatches } from "@/lib/admin-auth";
-import { getConfig } from "@/lib/config";
-import { clientIp, guarded, text } from "@/lib/http";
-import { getWaitlistService, toCsv } from "@/lib/waitlist/service";
-
-const unauthorized = (): Response =>
-  text("Authentication required.\n", 401, { "WWW-Authenticate": ADMIN_AUTH_CHALLENGE });
+import { checkAdminAccess } from "@/lib/admin-access";
+import { guarded, text } from "@/lib/http";
+import { toCsv } from "@/lib/waitlist/service";
 
 /**
  * The owner's CSV export, behind HTTP Basic auth with the ADMIN_PASSWORD.
@@ -19,29 +15,11 @@ export async function GET(request: Request): Promise<Response> {
   return guarded(
     "api/admin/export",
     async () => {
-      const { adminPassword } = getConfig();
-      // With no password set the export does not exist, rather than being open.
-      if (!adminPassword) return text("Not found.\n", 404);
-
-      const presented = basicAuthPassword(request.headers.get("authorization"));
-      if (presented === null) return unauthorized();
-
-      // Count the attempt before looking at the password, and forgive it when
-      // the password is right: guesses arriving together all get counted, and
-      // once the allowance is used up even the right password is refused.
-      const service = await getWaitlistService();
-      const ip = clientIp(request);
-      const attempt = await service.countAdminLoginAttempt(ip);
-      if (!attempt.allowed) {
-        return text("Too many attempts. Try again later.\n", 429, {
-          "Retry-After": String(attempt.retryAfterSeconds),
-        });
-      }
-      if (!passwordMatches(presented, adminPassword)) return unauthorized();
-      await service.forgiveAdminLoginAttempt(ip);
+      const access = await checkAdminAccess(request);
+      if (!access.granted) return access.response;
 
       const include = new URL(request.url).searchParams.get("include") === "all" ? "all" : "active";
-      const csv = toCsv(await service.listSubscribers({ include }));
+      const csv = toCsv(await access.service.listSubscribers({ include }));
       const date = new Date().toISOString().slice(0, 10);
       return new Response(csv, {
         headers: {

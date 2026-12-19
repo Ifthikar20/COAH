@@ -23,7 +23,7 @@ export type AppConfig = {
   appSecret: string | null;
   /** `null` means confirmation emails are off: addresses are added directly (single opt-in). */
   email: EmailConfig | null;
-  /** Password for the CSV export at /api/admin/export. `null` disables the export. */
+  /** Password for the owner's overview at /admin and the CSV export at /api/admin/export. `null` disables both. */
   adminPassword: string | null;
 };
 
