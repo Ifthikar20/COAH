@@ -39,20 +39,20 @@ export const operator = {
  * Bump this whenever any wording in `consent` changes. The version and the
  * exact wording a visitor saw are stored with their sign-up as proof of consent.
  */
-export const CONSENT_VERSION = "2026-12-19.3";
+export const CONSENT_VERSION = "2026-12-19.4";
 
 export const consent = {
   version: CONSENT_VERSION,
   /**
-   * Shown as a statement next to the email field. Joining the waitlist is the
-   * request itself, so it is not a checkbox. Waitlist-only members receive
-   * exactly what this sentence says and nothing else.
+   * Shown as a statement next to the email field. Joining the casting list (stored
+   * as `waitlist`) is the request itself, so it is not a checkbox. Casting-only
+   * members receive exactly what this sentence says and nothing else.
    */
   waitlist:
-    "We'll email you only about the waitlist: to confirm your place and to invite you when Core of a Human opens.",
+    "We'll email you only about casting: to confirm your address, and when we're looking for people to be in a video.",
   /** Optional, never pre-ticked, never bundled with the waitlist or the Terms. */
   newsletter:
-    "Also email me the Core of a Human newsletter: stories, community news and updates on what we launch. It hasn't started yet. Unsubscribe any time.",
+    "Also email me the Core of a Human newsletter: new videos, stories and updates on what we make. It hasn't started yet. Unsubscribe any time.",
   /** Required. The word "Terms" is rendered as a link to /terms. */
   terms: `I'm ${operator.minimumAge} or older and I agree to the Terms.`,
   /**
@@ -68,12 +68,12 @@ export const consent = {
    */
   preferences: {
     waitlist: {
-      label: "Waitlist",
-      text: "my place and my invitation when Core of a Human opens",
+      label: "Casting calls",
+      text: "an email when you're looking for people to be in a video",
     },
     newsletter: {
       label: "Newsletter",
-      text: "stories, community news and updates on what we launch, once it starts. Unsubscribe any time",
+      text: "new videos, stories and updates on what you make, once it starts. Unsubscribe any time",
     },
   },
 } as const;
@@ -132,7 +132,7 @@ export const serviceProviders: readonly ServiceProvider[] = [
   },
   {
     id: "database",
-    role: "Stores the waitlist and the consent records",
+    role: "Stores the casting list, the newsletter choices and the consent records",
     company: todo("legal name of the database provider"),
     location: todo("country and region where the database is stored"),
     data: "Everything we store about you: your email address, your choices and the consent record.",

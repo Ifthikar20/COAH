@@ -37,7 +37,7 @@ function StatusLine({ subscription }: { subscription: Subscription }) {
     case "pending":
       return (
         <p>
-          {address} hasn&apos;t been confirmed yet, so it isn&apos;t on the list. To join, tick
+          {address} hasn&apos;t been confirmed yet, so it isn&apos;t on the list. To sign up, tick
           what you want, tick the statement under the choices, and save.
         </p>
       );
@@ -85,7 +85,7 @@ export function ManageForms({
         {notice === "saved" ? <Notice tone="success">Preferences saved.</Notice> : null}
         {notice === "terms_required" ? (
           <Notice tone="error">
-            Nothing was saved. To join, tick the box that says you are {operator.minimumAge} or
+            Nothing was saved. To sign up, tick the box that says you are {operator.minimumAge} or
             older and agree to the Terms, then save again.
           </Notice>
         ) : null}

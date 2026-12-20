@@ -31,7 +31,7 @@ function settings(input: OverviewPageInput): Setting[] {
     ? {
         label: "Sign-ups",
         status: "Closed",
-        detail: `The form tells visitors that sign-ups aren't open yet. ${input.signupBlocker}`,
+        detail: `The form tells visitors that sign-ups are paused. ${input.signupBlocker}`,
       }
     : { label: "Sign-ups", status: "Open", detail: "The sign-up form is taking sign-ups." };
 
@@ -106,7 +106,7 @@ function beehiivSection(sync: SyncOverview | null): string {
   if (!sync) return "";
   const audience =
     sync.audience === "all"
-      ? "Everyone on the list is copied, waitlist-only people included. They receive every post you send to all subscribers."
+      ? "Everyone on the list is copied, casting-only people included. They receive every post you send to all subscribers."
       : "Only people on the list who opted in to the newsletter are copied.";
   const unsubscribes = sync.webhookEnabled
     ? "beehiiv tells the site straight away (webhook). Sync now also checks."
@@ -248,19 +248,19 @@ export function renderOverviewPage(input: OverviewPageInput): string {
 
   const settingRow = ({ label, status, detail }: Setting): string => statusRow(label, detail, status);
 
-  const title = `Waitlist overview: ${site.name}`;
+  const title = `Casting list overview: ${site.name}`;
   const policy = input.beehiiv ? CONTENT_SECURITY_POLICY_WITH_FORM : CONTENT_SECURITY_POLICY;
 
   return `${documentHead(title, policy)}
 <body>
 <main>
 <p class="muted">${escapeHtml(site.name)}</p>
-<h1>Waitlist overview</h1>
+<h1>Casting list overview</h1>
 <p class="muted">As of ${escapeHtml(timestamp(input.asOf))}. Reload the page for current numbers.</p>
 
 <h2>People</h2>
 <table>
-${countRow("On the list", "People who have joined and have not unsubscribed.", counts.active)}
+${countRow("On the list", "People who have signed up and have not unsubscribed.", counts.active)}
 ${countRow("Newsletter", "People on the list who opted in to the newsletter.", counts.newsletter)}
 ${countRow("Waiting to confirm", "Signed up, but have not used their confirmation link yet.", counts.pending)}
 ${countRow("Unsubscribed", "Kept only so that they are not emailed again.", counts.unsubscribed)}

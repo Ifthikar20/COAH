@@ -297,6 +297,33 @@
     animation: signup-photo-settle var(--dur-in-view) var(--ease-std) backwards;
   }
 
+  /*
+   * Moving clouds: the photograph is a little wider than the panel and drifts slowly from
+   * side to side, forever. Only the photograph moves (a composited transform); the card and
+   * the form on it stay exactly where they are.
+   */
+  .signup-panel-media {
+    inset: 0 calc(-1 * var(--signup-drift-overhang));
+    animation: signup-clouds-drift var(--signup-drift-duration) ease-in-out infinite alternate;
+    will-change: transform;
+  }
+}
+
+.signup-panel {
+  /* How far the photograph reaches past each side, and how long one sweep takes. */
+  --signup-drift-overhang: 12%;
+  --signup-drift-duration: 40s;
+}
+
+@keyframes signup-clouds-drift {
+  /* 8% of the photograph's width (124% of the panel) stays inside the 12% overhang. */
+  from {
+    transform: translateX(-8%);
+  }
+  to {
+    transform: translateX(8%);
+  }
+
   .signup-card-intro,
   .signup-form > :where(.field, .signup-checks, .signup-submit),
   .signup-result {

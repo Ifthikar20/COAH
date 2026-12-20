@@ -374,7 +374,7 @@ export function confirmationEmail(input: ConfirmationEmailInput): EmailContent {
   const agreement: Block[] = [
     text("By confirming, you agree that we may email you:"),
     list([
-      `about the waitlist: your place, and your invitation when ${brand} opens`,
+      `about the casting list: to confirm your place, and when we're looking for people to be in a video`,
       ...(input.newsletter ? [`the ${brand} newsletter, once it starts`] : []),
     ]),
     text(
@@ -412,13 +412,13 @@ export function confirmationEmail(input: ConfirmationEmailInput): EmailContent {
       : `${notYou} The link expires in ${expiry}, and an address that is never confirmed is deleted after ${daysText(input.deletedAfterDays)}. To remove it right now:`;
 
   return render({
-    subject: `Confirm your email for ${brand}`,
+    subject: `Confirm your place on the ${brand} casting list`,
     preheader:
       "Please confirm that this address is yours. If this wasn't you, you don't need to do anything.",
     heading: "Confirm your email",
     blocks: [
       text(
-        `This email address was entered ${entered} to join the ${brand} waitlist` +
+        `This email address was entered ${entered} to sign up for the ${brand} casting list` +
           (input.newsletter ? ` and to receive the ${brand} newsletter.` : "."),
       ),
       text("If that was you, please confirm:"),
@@ -427,7 +427,7 @@ export function confirmationEmail(input: ConfirmationEmailInput): EmailContent {
       text(ifIgnored),
       links({ label: "Remove this address", url: input.removeUrl }),
     ],
-    reason: `You received this email because this address was entered in the waitlist form at ${input.siteHost}. You are not subscribed to anything unless you confirm.`,
+    reason: `You received this email because this address was entered in the casting sign-up form at ${input.siteHost}. You are not subscribed to anything unless you confirm.`,
     privacyUrl: input.privacyUrl,
     footerLinks: [],
   });
@@ -435,21 +435,21 @@ export function confirmationEmail(input: ConfirmationEmailInput): EmailContent {
 
 /**
  * The receipt sent right after a successful confirmation: a record of what
- * the person signed up for and the link to change it, which a waitlist-only
- * member would otherwise not get until the community opens. Nothing
- * promotional (not even our channels): waitlist-only members agreed to emails
- * about the waitlist and nothing else.
+ * the person signed up for and the link to change it, which a casting-only
+ * member would otherwise not get until we are looking for people. Nothing
+ * promotional (not even our channels): casting-only members agreed to emails
+ * about casting and nothing else.
  */
 export function welcomeEmail(input: SubscriberEmailInput): EmailContent {
   return render({
-    subject: `You're on the ${brand} waitlist`,
+    subject: `You're on the ${brand} casting list`,
     preheader: "Your email is confirmed. Here's a record of what you signed up for.",
-    heading: "You're on the waitlist.",
+    heading: "You're on the casting list.",
     blocks: [
       text("Thanks, your email is confirmed."),
       text("What you signed up for:"),
       list([
-        `Waitlist: yes. We'll email your invitation when ${brand} opens.`,
+        "Casting calls: yes. We'll email you when we're looking for people to be in a video.",
         input.newsletter
           ? "Newsletter: yes. The first issue arrives when it starts."
           : "Newsletter: no.",
@@ -457,7 +457,7 @@ export function welcomeEmail(input: SubscriberEmailInput): EmailContent {
       text("Change your choices or delete your data any time:"),
       links({ label: "Open email preferences", url: input.manageUrl }),
     ],
-    reason: `You received this email because you confirmed this address for the ${brand} waitlist.`,
+    reason: `You received this email because you confirmed this address for the ${brand} casting list.`,
     privacyUrl: input.privacyUrl,
     footerLinks: subscriberLinks(input),
   });
@@ -471,12 +471,12 @@ export function welcomeEmail(input: SubscriberEmailInput): EmailContent {
  */
 export function alreadySubscribedEmail(input: SubscriberEmailInput): EmailContent {
   return render({
-    subject: `You're already on the ${brand} waitlist`,
+    subject: `You're already on the ${brand} casting list`,
     preheader: "Nothing has changed, and there's nothing you need to do.",
     heading: "You're already on the list.",
     blocks: [
       text(
-        `This address is already on the ${brand} waitlist. Nothing has changed.` +
+        `This address is already on the ${brand} casting list. Nothing has changed.` +
           (input.newsletter ? " You're still signed up for the newsletter too." : ""),
       ),
       text(
@@ -484,10 +484,10 @@ export function alreadySubscribedEmail(input: SubscriberEmailInput): EmailConten
       ),
       action("Open email preferences", input.manageUrl),
       text(
-        "We're sending this because the address was just entered in our waitlist form again. If that wasn't you, you don't need to do anything.",
+        "We're sending this because the address was just entered in our casting sign-up form again. If that wasn't you, you don't need to do anything.",
       ),
     ],
-    reason: `You received this email because this address was entered in the ${brand} waitlist form.`,
+    reason: `You received this email because this address was entered in the ${brand} casting sign-up form.`,
     privacyUrl: input.privacyUrl,
     footerLinks: subscriberLinks(input),
   });

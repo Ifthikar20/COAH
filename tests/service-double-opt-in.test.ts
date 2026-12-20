@@ -130,7 +130,7 @@ describe("sign-up with double opt-in", () => {
     await service.signup(signupInput());
 
     const text = sender.sent[0].text.replace(/\s+/g, " ");
-    expect(text).toContain(`entered at ${SITE_HOST} on 4 March 2027, 05:06 UTC to join`);
+    expect(text).toContain(`entered at ${SITE_HOST} on 4 March 2027, 05:06 UTC to sign up for`);
     expect(text).toContain(
       `expires in ${retention.confirmationLinkDays} days, and an address that is never confirmed is deleted after ${retention.unconfirmedDays} days`,
     );
@@ -722,7 +722,8 @@ describe("confirmation links", () => {
       "",
       "garbage",
       `${forged}.${signature}`,
-      `${body}.${signature.slice(0, -1)}A`,
+      // A different last character: a fixed "A" matched the real signature about once in 64 runs.
+      `${body}.${signature.slice(0, -1)}${signature.endsWith("A") ? "B" : "A"}`,
       tokens.signManage(id),
       "x".repeat(5000),
       null,

@@ -18,7 +18,7 @@ import {
   type WaitlistSuccess,
 } from "@/lib/waitlist/contract";
 
-/** Long enough for a slow connection, short enough that "Joining…" never hangs forever. */
+/** Long enough for a slow connection, short enough that "Signing up…" never hangs forever. */
 const REQUEST_TIMEOUT_MS = 20_000;
 
 /** Deliberately loose: the server decides what a valid address is, this only catches obvious slips. */
@@ -137,7 +137,7 @@ function describeFailure(failure: WaitlistFailure): { fields: FieldErrors; messa
           "We saved your request but couldn't send the confirmation email. Try again in a minute.",
       };
     case "unavailable":
-      return { fields: {}, message: "Sign-ups aren't open on this site yet." };
+      return { fields: {}, message: "Sign-ups are paused on this site right now." };
     case "server_error":
       return { fields: {}, message: GENERIC_MESSAGE };
   }
@@ -457,7 +457,7 @@ export function WaitlistCard({ source = "home" }: { source?: string }) {
 
       {/* Always in the page, so the change of text is announced. */}
       <p className="visually-hidden" role="status">
-        {submitting ? "Joining the waitlist…" : ""}
+        {submitting ? "Signing up…" : ""}
       </p>
     </div>
   );

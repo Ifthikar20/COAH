@@ -18,56 +18,20 @@ export const home = {
   /** The page's only h1. */
   title: "Core of a Human",
   /** The small note at the right-hand end of the title row. */
-  note: "Not open yet. The waitlist is.",
+  note: "A media company for the age of AI.",
 
   overview: {
     label: "What this is",
-    lead: "Core of a Human is a new online community for people who share human thoughts and values. The short version is three words long: kind people and story. We want it to be a place where you can say what you really think, hear what someone else has lived through, and be met with kindness either way.",
+    lead: "Core of a Human is a media company. We make videos and stories about what humans are capable of in the age of AI: real people thinking out loud, imagining, disagreeing kindly and changing their minds. A society of human thought, on camera.",
     body: [
-      "It is for anyone who would rather understand a person than win an argument. People who like hearing how others see the world, people with a story of their own, and people who simply want somewhere gentler to spend time online. You don't need to be a writer, and you don't need to have anything figured out.",
-      "We're still building it, so there is nothing to log in to yet. What exists today is the waitlist on this page. Joining takes an email address and nothing else: we'll confirm it's yours, then write again to invite you when Core of a Human opens.",
-    ],
-  },
-
-  details: {
-    heading: "(RIGHT NOW)",
-    /** The channels row is built from the channel list in src/content/site.ts and inserted after "Newsletter". */
-    rows: [
-      { label: "Status", value: "Pre-launch, waitlist open" },
-      { label: "Opening date", value: "Not set yet" },
-      { label: "Newsletter", value: "Planned, optional, not started" },
-      { label: "Cost of joining", value: "Nothing" },
-      { label: "Who can join", value: `Anyone ${operator.minimumAge} or older` },
-      { label: "Your email address", value: "Used only for what you sign up for" },
+      "As machines write, answer and decide more of what we see, we think the most interesting thing to film is people: what they imagine, how they judge, how they care, and what happens when they think together. You don't need to be an expert or against technology to take part. You only need to bring your own thinking.",
+      "We're at the beginning. Our channels are listed further down this page. If you'd like to be in one of our videos, sign up for casting above: it takes an email address and nothing else. We'll confirm it's yours, then write when we're looking for people.",
     ],
   },
 
   /** The one big sentence that fills in as the reader scrolls. */
   statement:
-    "We think most people are kinder than the internet makes them look. Core of a Human is for listening before answering, telling stories honestly, and remembering there is a person on the other side of every screen.",
-
-  /** Two flat panels: a keyword on top, a title and a few plain sentences below. */
-  panels: [
-    {
-      figure: "Next",
-      title: "What happens after you join",
-      text: `We send a link to the address you entered. Open it within ${retention.confirmationLinkDays} days to confirm your place, and we send a short receipt of what you signed up for. Then it goes quiet: apart from anything you ask us for, the next email is your invitation when Core of a Human opens. If you also asked for the newsletter, it arrives once it starts.`,
-    },
-    {
-      figure: "Never",
-      title: "What we won't do with your address",
-      text: "We never sell it or share it for advertising. There is no advertising and no tracking on this site. Every email has an unsubscribe link, and you can delete your data whenever you like.",
-    },
-  ],
-
-  values: {
-    title: "What we care about",
-    intro:
-      "These are intentions, not a rulebook: what we want every part of Core of a Human to be built around.",
-    /** Bare rows of large type, as short as they can be. */
-    items: ["Kindness", "Listening", "Honest stories", "Being human together"],
-    link: { href: "/about", label: "More about us" },
-  },
+    "Machines can now write, draw and answer almost anything. That makes one question more interesting, not less: what are humans capable of? Core of a Human puts that question in front of a camera and lets people answer it in their own words.",
 
   questions: {
     title: "Questions",
@@ -76,28 +40,29 @@ export const home = {
       {
         question: "What is Core of a Human?",
         answer: [
-          "A new online community for people who share human thoughts and values. Our tagline says most of it: kind people and story.",
-          "It's being built now. The details of how it will work when it opens aren't final, so we'd rather not describe features we can't promise yet.",
+          "A media company. We make videos and stories about what humans are capable of in the age of AI: people thinking for themselves, sharing what they think, and listening to each other.",
+          "We're early. We'd rather not describe shows we haven't announced yet.",
         ],
       },
       {
-        question: "Is it open yet?",
+        question: "Where can I watch?",
         answer: [
-          "Not yet. We're pre-launch and haven't set an opening date. The waitlist is open, and everyone on it gets an invitation by email when Core of a Human opens.",
+          "On our channels, listed at the bottom of this page. Some are live and some are still coming; we link each one when it's ready.",
         ],
       },
       {
-        question: "What happens after I join the waitlist?",
+        question: "What happens after I sign up for casting?",
         answer: [
-          `We email a confirmation link to the address you entered. The link works for ${retention.confirmationLinkDays} days. Once you've opened it and confirmed, you're on the list.`,
+          `We email a confirmation link to the address you entered. The link works for ${retention.confirmationLinkDays} days. Once you've opened it and confirmed, you're on the casting list.`,
+          "Signing up doesn't guarantee you'll be asked. When we're looking for people for a video, we email you what it involves, and you decide then whether to take part.",
           `If you never confirm, you're not on the list, we send no reminders, and the unconfirmed sign-up is deleted after ${retention.unconfirmedDays} days.`,
         ],
       },
       {
         question: "Which emails will I get?",
         answer: [
-          "If you only join the waitlist: the confirmation email, a short receipt once you've confirmed, and an invitation when we open. Besides those, we only answer what is done with your address on this site: a note if it is entered in the sign-up form again, and a link to your email preferences when one is asked for. Nothing else.",
-          "If you also tick the newsletter box: the newsletter, once it starts. It will carry stories, community news and updates on what we launch. It hasn't started, and we haven't decided how often it will go out.",
+          "If you only sign up for casting: the confirmation email, a short receipt once you've confirmed, and an email when we're looking for people to be in a video. Besides those, we only answer what is done with your address on this site: a note if it is entered in the sign-up form again, and a link to your email preferences when one is asked for. Nothing else.",
+          "If you also tick the newsletter box: the newsletter, once it starts. It will carry new videos, stories and updates on what we make. It hasn't started, and we haven't decided how often it will go out.",
         ],
       },
       {
@@ -109,18 +74,18 @@ export const home = {
       {
         question: "What do you do with my email address?",
         answer: [
-          "We use it to run the waitlist and, only if you asked for it, to send the newsletter. We never sell it or share it for advertising, and there is no advertising or tracking on this site.",
+          "We use it to run the casting list and, only if you asked for it, to send the newsletter. We never sell it or share it for advertising, and there is no advertising or tracking on this site.",
           "The [Privacy Policy](/privacy) lists exactly what we store, how long we keep it and who handles it for us.",
         ],
       },
       {
         question: "Does it cost anything?",
         answer: [
-          "Joining the waitlist costs nothing. How Core of a Human will work once it opens isn't decided yet, and that includes anything to do with money. When it's decided, we'll say so plainly.",
+          "No. Signing up for casting and asking for the newsletter cost nothing.",
         ],
       },
       {
-        question: "Who can join?",
+        question: "Who can sign up?",
         answer: [
           `Anyone who is ${operator.minimumAge} or older and agrees to the [Terms](/terms). That's the whole requirement.`,
         ],
@@ -131,8 +96,7 @@ export const home = {
   channels: {
     title: "Channels",
     link: { href: "/channels", label: "All channels" },
-    intro:
-      "Where Core of a Human shows up while we build. Follow along if you'd like to see it take shape.",
+    intro: "Where to watch Core of a Human. Follow along to see what we make.",
     /** The small tag next to each channel name. */
     live: "Live",
     soon: "Soon",
@@ -141,14 +105,14 @@ export const home = {
 
 /** Wording of the sign-up card that is not consent wording (that lives in src/content/legal.ts). */
 export const signupCard = {
-  label: "Waitlist open",
-  heading: "Join the waitlist",
+  label: "Casting open",
+  heading: "Be in a video",
   /** Shown beside the email field, word for word from the consent record. */
   statement: consent.waitlist,
   emailLabel: "Email address",
   emailPlaceholder: "you@example.com",
-  submit: "Join the waitlist",
-  submitting: "Joining…",
+  submit: "Sign up for casting",
+  submitting: "Signing up…",
   newTabHint: "Opens in a new tab",
   sent: {
     label: "One more step",
@@ -159,9 +123,9 @@ export const signupCard = {
   },
   joined: {
     label: "All set",
-    heading: "You're on the list",
+    heading: "You're on the casting list",
     before: "We'll email ",
-    after: " to invite you when Core of a Human opens.",
+    after: " when we're looking for people to be in a video.",
   },
   startOver: "Use a different address",
 } as const;

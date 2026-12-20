@@ -60,10 +60,10 @@ function ThanksCard({ query }: { query: FlowQuery }) {
       );
     case "joined":
       return (
-        <FlowCard title="You're on the list.">
+        <FlowCard title="You're on the casting list.">
           <p>
-            Your address is on the {operator.brandName} waitlist. We&apos;ll email you when{" "}
-            {operator.brandName} opens.
+            Your address is on the {operator.brandName} casting list. We&apos;ll email you when
+            we&apos;re looking for people to be in a video.
           </p>
           <HomeAction />
         </FlowCard>
@@ -97,8 +97,8 @@ function ThanksCard({ query }: { query: FlowQuery }) {
       );
     case "unavailable":
       return (
-        <FlowCard title="Sign-ups aren't open yet.">
-          <p>The waitlist isn&apos;t taking sign-ups on this site yet. Please come back later.</p>
+        <FlowCard title="Sign-ups are paused.">
+          <p>The casting list isn&apos;t taking sign-ups on this site right now. Please come back later.</p>
           <HomeAction />
         </FlowCard>
       );
@@ -108,7 +108,7 @@ function ThanksCard({ query }: { query: FlowQuery }) {
 
   // Opened directly, or with a value this page does not know.
   return (
-    <FlowCard title="Join the waitlist">
+    <FlowCard title="Sign up for casting">
       <p>The sign-up form is on the home page.</p>
       <HomeAction label="Go to the home page" variant="primary" />
     </FlowCard>

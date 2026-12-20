@@ -217,13 +217,14 @@
   --utility-panel-pad-y: 48px;
   --utility-panel-pad-x: 16px;
 
-  /* footer */
-  --footer-pad-top: 120px;
-  --footer-pad-bottom: 40px;
-  --footer-gap: 80px;
-  --footer-list-gap: 80px; /* between the lists */
-  --footer-link-gap: 10px;
-  --footer-heading-gap: 16px;
+  /* footer: kept compact */
+  --footer-pad-top: 64px;
+  --footer-pad-bottom: 32px;
+  --footer-gap: 40px;
+  --footer-list-gap: 64px; /* between the lists */
+  --footer-link-gap: 6px;
+  --footer-heading-gap: 12px;
+  --footer-wordmark-max: 480px;
   --footer-headline-max: 50%;
 
   /* layers */
@@ -284,7 +285,7 @@
     --text-h3: 38px;
     --section-pad-y: 80px;
     --panel-height: 50vh;
-    --footer-pad-top: 80px;
+    --footer-pad-top: 56px;
     --footer-headline-max: none;
   }
 }
@@ -308,7 +309,7 @@
     --section-pad-y: 80px;
     --header-pad-x: 16px;
     --gutter-footer: 20px;
-    --footer-pad-top: 120px;
+    --footer-pad-top: 48px;
     --panel-height: 320px;
     --hero-image-height: 40vh;
     --col-content-start: 0%; /* rows stack; gap 40px between label and content */

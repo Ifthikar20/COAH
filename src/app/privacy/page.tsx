@@ -41,7 +41,7 @@ import {
 export const metadata: Metadata = {
   title: "Privacy Policy",
   description:
-    "What Core of a Human collects when you join the waitlist or the newsletter, why, how long we keep it, and how to unsubscribe or delete your data.",
+    "What Core of a Human collects when you join the casting list or the newsletter, why, how long we keep it, and how to unsubscribe or delete your data.",
   alternates: { canonical: ROUTES.privacy },
 };
 
@@ -49,7 +49,7 @@ const sections = [
   { id: "who-we-are", title: "Who we are" },
   { id: "what-we-collect", title: "What we collect" },
   { id: "why-we-use-it", title: "Why we use it, and on what legal basis" },
-  { id: "waitlist-and-newsletter", title: "How the waitlist and the newsletter work" },
+  { id: "casting-list-and-newsletter", title: "How the casting list and the newsletter work" },
   { id: "service-providers", title: "Who processes your data for us" },
   { id: "international-transfers", title: "Where your data is processed" },
   { id: "retention", title: "How long we keep it" },
@@ -110,8 +110,9 @@ export default function PrivacyPage() {
           <h2 id="in-short">In short</h2>
           <ul>
             <li>
-              We collect your email address to run the waitlist and, only if you tick the box, to
-              send you the newsletter. We do not ask for your name or anything else about you.
+              We collect your email address to run the casting list, which means emailing you when
+              we are looking for people to be in a video, and, only if you tick the box, to send
+              you the newsletter. We do not ask for your name or anything else about you.
             </li>
             <li>
               You are on the list only after you confirm through the email we send. A sign-up that
@@ -134,7 +135,9 @@ export default function PrivacyPage() {
 
         <LegalSection sections={sections} id="who-we-are">
           <p>
-            Core of a Human (COAH) is run by <Fill value={operator.legalName} />, based in{" "}
+            Core of a Human (COAH) is a media company that makes videos and stories about what
+            humans are capable of in the age of AI. It is run by{" "}
+            <Fill value={operator.legalName} />, based in{" "}
             <Fill value={operator.location} />. In this policy, “we”, “us” and “our” mean that
             operator. We decide why and how your personal data is used, which makes us the
             “controller” under European and UK data protection law.
@@ -173,7 +176,7 @@ export default function PrivacyPage() {
           <ul>
             <li>Your email address.</li>
             <li>
-              Your choices: that you asked to join the waitlist, whether you ticked the newsletter
+              Your choices: that you asked to join the casting list, whether you ticked the newsletter
               box, and that you confirmed you are {operator.minimumAge} or older and agree to the{" "}
               <Link href={ROUTES.terms}>Terms</Link>.
             </li>
@@ -236,10 +239,10 @@ export default function PrivacyPage() {
               {
                 key: "waitlist",
                 cells: [
-                  "Your email address and your waitlist choice",
-                  "To keep your place on the waitlist and to email you about it, as the sign-up form says.",
+                  "Your email address and your casting list choice",
+                  "To keep you on the casting list and to email you when we are looking for people to be in a video, as the sign-up form says.",
                   "Your consent.",
-                  "Until you leave the waitlist, unsubscribe or delete your data.",
+                  "Until you leave the casting list, unsubscribe or delete your data.",
                 ],
               },
               {
@@ -313,7 +316,7 @@ export default function PrivacyPage() {
           </p>
         </LegalSection>
 
-        <LegalSection sections={sections} id="waitlist-and-newsletter">
+        <LegalSection sections={sections} id="casting-list-and-newsletter">
           <h3 id="two-steps">Joining takes two steps</h3>
           <p>
             When you submit the sign-up form, we send one email with a link to confirm your address.
@@ -331,13 +334,13 @@ export default function PrivacyPage() {
 
           <h3 id="two-choices">Two separate choices</h3>
           <p>
-            The waitlist and the newsletter are separate. Joining the waitlist does not sign you up
-            for the newsletter, and the newsletter box is never ticked for you. This is the wording
-            you agree to on the form:
+            The casting list and the newsletter are separate. Joining the casting list does not
+            sign you up for the newsletter, and the newsletter box is never ticked for you. This is
+            the wording you see on the form:
           </p>
           <ul>
             <li>
-              <strong>Waitlist:</strong> “{consent.waitlist}”
+              <strong>Casting list:</strong> “{consent.waitlist}”
             </li>
             <li>
               <strong>Newsletter (optional):</strong> “{consent.newsletter}”
@@ -360,7 +363,7 @@ export default function PrivacyPage() {
             </li>
             <li>
               On the <Link href={ROUTES.preferences}>Email preferences</Link> page you can leave
-              the waitlist, stop the newsletter, or both. If you have no email from us at hand,
+              the casting list, stop the newsletter, or both. If you have no email from us at hand,
               enter your address there and we will email you a link to your preferences.
             </li>
             <li>
@@ -376,7 +379,7 @@ export default function PrivacyPage() {
           <h3 id="is-it-required">Do you have to give us your email address?</h3>
           <p>
             No. No law or contract requires it. Without it, though, we cannot put you on the
-            waitlist or send you the newsletter.
+            casting list or send you the newsletter.
           </p>
         </LegalSection>
 
@@ -466,7 +469,7 @@ export default function PrivacyPage() {
               {
                 key: "subscription",
                 cells: [
-                  "Your email address and choices while you are on the waitlist or the newsletter list",
+                  "Your email address and choices while you are on the casting list or the newsletter list",
                   "Until you unsubscribe or delete your data.",
                 ],
               },
@@ -525,7 +528,7 @@ export default function PrivacyPage() {
           <h3 id="after-unsubscribing">What happens when you unsubscribe</h3>
           <p>
             We stop emailing you at once and keep your address, marked as unsubscribed, together
-            with its consent record. That is our do-not-email list. It makes sure that no waitlist
+            with its consent record. That is our do-not-email list. It makes sure that no casting
             or newsletter email goes to your address by mistake, and it lets us show that we
             respected your choice. If your address is typed into the sign-up form again, we send a
             single confirmation email to check that it was you. Unless you confirm, you stay
@@ -686,7 +689,8 @@ export default function PrivacyPage() {
 
         <LegalSection sections={sections} id="children">
           <p>
-            Core of a Human is for adults. You must be {operator.minimumAge} or older to join, and
+            Our lists are for adults. You must be {operator.minimumAge} or older to join the
+            casting list or the newsletter, and
             this site is not directed to children. We do not ask for your age or date of birth; you
             confirm that you are {operator.minimumAge} or older when you sign up. We do not
             knowingly collect data from anyone under {operator.minimumAge}. If you believe someone
@@ -709,7 +713,7 @@ export default function PrivacyPage() {
             When you visit or interact with one of our channels, the company that runs the service
             decides how your data is used, under its own privacy policy. These services show us
             overall figures about our channels, such as how often a post was viewed. We do not
-            connect those figures to the waitlist.
+            connect those figures to the casting list.
           </p>
           <p>We are not responsible for the privacy practices of other sites we link to.</p>
         </LegalSection>
@@ -765,7 +769,7 @@ export default function PrivacyPage() {
         <LegalSection sections={sections} id="changes">
           <p>
             We will update this policy whenever what we do changes, and before the change is made:
-            before we add a provider, for example, or before the community opens. The new version
+            before we add a provider, for example, or before we collect anything new. The new version
             is posted on this page with a new date at the top. If a change is significant, we will
             post a notice at the top of this page before it takes effect. If we ever want to use
             your email address for a new purpose, we will ask for your consent first.
