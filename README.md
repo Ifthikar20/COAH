@@ -172,7 +172,9 @@ On a host other than Vercel, the commands are `npm ci`, `npm run build` and `npm
 | Missing | What the live site does |
 | --- | --- |
 | `DATABASE_URL`, or `APP_SECRET` (or a secret shorter than 32 characters) | The page works, but every sign-up is answered with "Sign-ups aren't open on this site yet." Nothing is stored. |
-| `RESEND_API_KEY` or `EMAIL_FROM` | No email is sent at all. Addresses are added to the list exactly as typed, without asking their owner (**single opt-in**). This is weaker proof of consent, because anyone can type anyone's address, and nobody receives a link to manage or delete their data. **Not recommended**: set both before you launch. |
+| `RESEND_API_KEY` or `EMAIL_FROM` | Every sign-up is answered with "Sign-ups aren't open on this site yet." Without email nobody could confirm their address, so the site does not take addresses at all. |
+| Your legal name, postal address or contact email in `src/content/legal.ts` (section 1, step 1) | Every sign-up is answered with "Sign-ups aren't open on this site yet.", because every email must carry them. |
+| `CRON_SECRET` | The daily clean-up is off. Unconfirmed sign-ups are then only deleted when somebody signs up or you open `/admin`, so on a quiet site one can stay longer than the 14 days the Privacy Policy promises. |
 | `NEXT_PUBLIC_SITE_URL` | On Vercel the site falls back to the address Vercel gave the project. On other hosts the links in emails point to `localhost` and do not work. Set it. |
 | `ADMIN_PASSWORD` | The owner's overview and the list download are switched off. |
 
@@ -187,14 +189,16 @@ On a host other than Vercel, the commands are `npm ci`, `npm run build` and `npm
 | `DATABASE_URL` | Yes | Connection string of your Postgres database. (`POSTGRES_URL` is read instead when this is empty; some hosts create that name for you.) | `postgres://USER:PASSWORD@HOST:5432/DATABASE?sslmode=require` |
 | `APP_SECRET` | Yes | A long random text, at least 32 characters. It signs the links in every email so that nobody can forge them. | See below |
 | `NEXT_PUBLIC_SITE_URL` | Yes | The public address of the site, starting with `https://`, without a slash at the end. Every link in every email starts with it. | `https://your-domain.com` |
-| `RESEND_API_KEY` | Strongly recommended | API key from Resend. Needed, together with `EMAIL_FROM`, to send confirmation emails. | `re_xxxxxxxxxxxxxxxxxxxxxxxx` |
-| `EMAIL_FROM` | Strongly recommended | Who the emails come from. The address must be on the domain you verified with Resend. | `Core of a Human <hello@your-domain.com>` |
+| `RESEND_API_KEY` | Yes | API key from Resend. Needed, together with `EMAIL_FROM`, to send confirmation emails; without both the live site takes no sign-ups. | `re_xxxxxxxxxxxxxxxxxxxxxxxx` |
+| `EMAIL_FROM` | Yes | Who the emails come from. The address must be on the domain you verified with Resend. | `Core of a Human <hello@your-domain.com>` |
 | `EMAIL_REPLY_TO` | Optional | Where replies go, if that is a different inbox. Somebody must read it. | `hello@your-domain.com` |
 | `ADMIN_PASSWORD` | Recommended | Password for the owner's overview at `/admin` and the list download. Use a long one: it protects every address on the list. | (choose your own) |
+| `CRON_SECRET` | Recommended | Protects the daily clean-up at `/api/cron/purge`, which deletes sign-ups never confirmed within 14 days. On Vercel the daily job in `vercel.json` sends it by itself; elsewhere, have a scheduler call that address once a day with the header `Authorization: Bearer <CRON_SECRET>`. Create it like `APP_SECRET`, but use a different value. | (random, like `APP_SECRET`) |
 | `BEEHIIV_API_KEY` | Optional | API key from beehiiv, to keep the newsletter list in beehiiv (section 7). | (from beehiiv) |
 | `BEEHIIV_PUBLICATION_ID` | Optional | Your beehiiv publication's ID. Needed together with `BEEHIIV_API_KEY`. | `pub_00000000-0000-0000-0000-000000000000` |
 | `BEEHIIV_AUDIENCE` | Optional | Who is copied to beehiiv: `newsletter` (the default) or `all`. Read the warning in section 7 before choosing `all`. | `newsletter` |
 | `BEEHIIV_WEBHOOK_SECRET` | Optional | Paid beehiiv plans: the signing secret of the webhook, so unsubscribes made in beehiiv reach the site straight away. | `whsec_...` |
+| `TRUSTED_PROXY_HOPS` | No | Leave empty on Vercel. Only if the proxies in front of the site add to the `X-Forwarded-For` header instead of replacing it: how many of them there are (1 to 10), so the abuse limits see each visitor's real address. | `1` |
 | `TEST_DATABASE_URL` | No | For developers only: runs the tests against a real Postgres server. Never set it at your host. | `postgres://...` |
 
 **Creating `APP_SECRET`.** Run this on any computer with Node.js and copy the line it prints:
@@ -286,7 +290,7 @@ Two honest limits: your email provider keeps its own delivery logs for a while (
 
 ### Housekeeping the site does for you
 
-- Unconfirmed sign-ups are deleted after 14 days. The clean-up runs when somebody signs up, at most once every six hours, so on a very quiet site an old unconfirmed address can remain until the next sign-up.
+- Unconfirmed sign-ups are deleted after 14 days. The clean-up runs once a day through `/api/cron/purge` when `CRON_SECRET` is set (on Vercel, by the job in `vercel.json`), and also after sign-ups and when you open `/admin` or download the list, at most once every six hours.
 - The site's database never holds a visitor's IP address. It holds a keyed hash of it (a scrambled form that only someone holding `APP_SECRET` could try to match) with the consent record, as proof of when and how consent was given.
 
 ### Records to keep

@@ -393,10 +393,10 @@ function checkEnvironment() {
   const fromAddress = from ? emailAddress(from.value) : null;
   if (!apiKey && !from) {
     report(
-      "warning",
+      "blocker",
       "RESEND_API_KEY and EMAIL_FROM are not set: no confirmation emails",
-      "Addresses would be added as typed, without asking their owner (single opt-in). That is weaker " +
-        "proof of consent and is not recommended. Set both before you launch.",
+      'Without them the live site answers every sign-up with "Sign-ups aren\'t open on this site yet." ' +
+        "Set both before you launch.",
     );
   } else if (!apiKey || !from) {
     report(
@@ -494,6 +494,22 @@ function checkEnvironment() {
   } else {
     report("ok", `ADMIN_PASSWORD is set (${adminPassword.value.length} characters, from ${adminPassword.from})`);
     dollarWarning("ADMIN_PASSWORD", adminPassword);
+  }
+
+  // Secret for the daily clean-up of unconfirmed sign-ups.
+  const cronSecret = lookup("CRON_SECRET");
+  if (!cronSecret) {
+    report(
+      "warning",
+      "CRON_SECRET is not set: the daily clean-up is off",
+      "Unconfirmed sign-ups are then only deleted when somebody signs up or you open /admin, so on a quiet " +
+        "site one can stay longer than the 14 days the Privacy Policy promises. Set it (README, section 3).",
+    );
+  } else if (looksLikePlaceholder(cronSecret.value)) {
+    report("blocker", "CRON_SECRET is still an example value", "Generate your own, the same way as APP_SECRET.");
+  } else {
+    report("ok", `CRON_SECRET is set (from ${cronSecret.from})`);
+    dollarWarning("CRON_SECRET", cronSecret);
   }
 }
 
