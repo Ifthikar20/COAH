@@ -171,9 +171,9 @@ On a host other than Vercel, the commands are `npm ci`, `npm run build` and `npm
 
 | Missing | What the live site does |
 | --- | --- |
-| `DATABASE_URL`, or `APP_SECRET` (or a secret shorter than 32 characters) | The page works, but every sign-up is answered with "Sign-ups aren't open on this site yet." Nothing is stored. |
-| `RESEND_API_KEY` or `EMAIL_FROM` | Every sign-up is answered with "Sign-ups aren't open on this site yet." Without email nobody could confirm their address, so the site does not take addresses at all. |
-| Your legal name, postal address or contact email in `src/content/legal.ts` (section 1, step 1) | Every sign-up is answered with "Sign-ups aren't open on this site yet.", because every email must carry them. |
+| `DATABASE_URL`, or `APP_SECRET` (or a secret shorter than 32 characters) | The page works, but every sign-up is answered with "Sign-ups are paused on this site right now." Nothing is stored. |
+| `RESEND_API_KEY` or `EMAIL_FROM` | Every sign-up is answered with "Sign-ups are paused on this site right now." Without email nobody could confirm their address, so the site does not take addresses at all. |
+| Your legal name, postal address or contact email in `src/content/legal.ts` (section 1, step 1) | Every sign-up is answered with "Sign-ups are paused on this site right now.", because every email must carry them. |
 | `CRON_SECRET` | The daily clean-up is off. Unconfirmed sign-ups are then only deleted when somebody signs up or you open `/admin`, so on a quiet site one can stay longer than the 14 days the Privacy Policy promises. |
 | `NEXT_PUBLIC_SITE_URL` | On Vercel the site falls back to the address Vercel gave the project. On other hosts the links in emails point to `localhost` and do not work. Set it. |
 | `ADMIN_PASSWORD` | The owner's overview and the list download are switched off. |

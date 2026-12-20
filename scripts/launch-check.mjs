@@ -354,7 +354,7 @@ function checkEnvironment() {
   const databaseName = lookup("DATABASE_URL") ? "DATABASE_URL" : "POSTGRES_URL";
   const database = lookup(databaseName);
   if (!database) {
-    report("blocker", "DATABASE_URL is not set", 'Without a database every sign-up is answered with "Sign-ups aren\'t open on this site yet."');
+    report("blocker", "DATABASE_URL is not set", 'Without a database every sign-up is answered with "Sign-ups are paused on this site right now."');
   } else if (looksLikePlaceholder(database.value)) {
     report("blocker", `${databaseName} is still the example value`, "Paste the connection string from your database provider.");
   } else if (!/^postgres(ql)?:\/\//i.test(database.value)) {
@@ -395,7 +395,7 @@ function checkEnvironment() {
     report(
       "blocker",
       "RESEND_API_KEY and EMAIL_FROM are not set: no confirmation emails",
-      'Without them the live site answers every sign-up with "Sign-ups aren\'t open on this site yet." ' +
+      'Without them the live site answers every sign-up with "Sign-ups are paused on this site right now." ' +
         "Set both before you launch.",
     );
   } else if (!apiKey || !from) {
